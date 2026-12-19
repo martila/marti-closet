@@ -111,3 +111,12 @@ body.dragging{overflow:hidden;touch-action:none}
 .nav a .sr{position:static;width:auto;height:auto;clip:auto;overflow:visible}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .bubble svg{color:var(--bubble)}
+/* classic: softer title and a navy bottom bar */
+.bubble{color:#8C8781}
+.nav{left:16px;right:16px;bottom:calc(12px + var(--safe-b));max-width:528px;margin:0 auto;background:#1F2B4D;border:none;border-radius:26px;padding:6px 6px;box-shadow:0 6px 20px rgba(31,43,77,.2);backdrop-filter:none;-webkit-backdrop-filter:none}
+.nav a{color:#E25A4C;opacity:.7;border-radius:20px}
+.nav a.on{color:#FF6F5E;opacity:1;font-weight:700;background:rgba(255,255,255,.08)}
+.bar{bottom:calc(84px + var(--safe-b))}
+.nav a{color:#B3261E;opacity:.8}
+.nav a.on{color:#C62D22;opacity:1;background:rgba(255,255,255,.1)}
+.bubble{font-family:var(--hand)!important;font-weight:400}

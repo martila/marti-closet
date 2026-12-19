@@ -148,3 +148,4 @@ input.hand{font-size:28px!important}
 .seg button{color:#6B7080}
 .seg button.on{background:#141414;color:var(--cream)}
 .bubble{font-weight:700;letter-spacing:-0.01em}
+.bubble{font-family:'Outfit','Nunito',sans-serif;font-weight:600;letter-spacing:-0.01em}

@@ -59,7 +59,7 @@ const I = {
   plus: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
   back: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
   heart: (on) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg>`,
-  closet: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 4a2 2 0 0 1 2 2c0 1-2 1.5-2 3l8 5v2H4v-2l8-5"/></svg>',
+  closet: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true" style="overflow:visible"><path d="M10 7a2 2 0 1 1 2 2v1.6l8 5V18H4v-2.4l8-5"/></svg>',
   collage: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="7" height="9" rx="1.5"/><rect x="13" y="4" width="7" height="5" rx="1.5"/><rect x="13" y="11" width="7" height="9" rx="1.5"/><rect x="4" y="15" width="7" height="5" rx="1.5"/></svg>',
   tag: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg>',
   search: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>',
@@ -1080,7 +1080,7 @@ const clickActs = {
   city(el) { S.city = el.dataset.v; localStorage.setItem('mc.city', S.city); render(); },
   theme() {
     S.theme = S.theme === 'classic' ? 'blue' : 'classic'; localStorage.setItem('mc.theme', S.theme);
-    const l = document.getElementById('theme-css'); if (l) l.href = (S.theme === 'classic' ? 'classic.css' : 'style.css') + '?v=29';
+    const l = document.getElementById('theme-css'); if (l) { const v = l.getAttribute('href').split('?')[1]; l.href = (S.theme === 'classic' ? 'classic.css' : 'style.css') + (v ? '?' + v : ''); }
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', S.theme === 'classic' ? '#FFFFFF' : '#C9D3E9');
     render();
   },
