@@ -704,7 +704,7 @@ function viewMore() {
     <div class="between"><a href="#/closet" class="icon-btn" aria-label="back">${I.back}</a><h1 class="hand" style="font-size:26px">settings</h1><span style="width:44px"></span></div>
     <div class="card stack" style="gap:6px"><b>your closet</b><span class="muted small">${counts}</span><span class="muted small">signed in as ${esc(S.user?.email)}</span></div>
     <div class="card stack"><b>import from claude</b><span class="muted small">open a batch file claude prepared for you (a .zip) and every item in it is added to your closet.</span>
-      <label class="btn dark full">choose batch file<input type="file" accept=".zip,application/zip" hidden data-act="import"></label>
+      <label class="btn dark full">choose batch file<input type="file" hidden data-act="import"></label>
       ${S.importing ? `<span class="small muted">${esc(S.importing)}</span>` : ''}</div>
     <div class="card stack"><b>backup</b><span class="muted small">download everything to keep a copy on your phone or computer.</span>
       <button class="btn full" data-act="export-json">download my data (file)</button>
