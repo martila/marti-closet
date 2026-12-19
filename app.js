@@ -13,7 +13,7 @@ const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: tr
 
 // ---------- constants ----------
 const CITIES = ['london', 'milan'];
-const DEFAULT_SECTIONS = ['tops', 'shirts', 'knits', 'trousers', 'jeans', 'skirts', 'dresses', 'coats', 'shoes', 'bags', 'accessories'];
+const DEFAULT_SECTIONS = ['tops', 'shirts', 'knits', 'trousers', 'jeans', 'skirts', 'dresses', 'fancy dresses', 'coats', 'shoes', 'bags', 'accessories'];
 const CONDITIONS = ['new with tags', 'new without tags', 'very good', 'good', 'satisfactory'];
 const PARCELS = ['small', 'medium', 'large'];
 const COLOURS = {
@@ -65,7 +65,7 @@ const S = {
   user: null, loading: true,
   items: [], settings: null, wishlist: [], searches: [], results: [], collages: [],
   city: localStorage.getItem('mc.city') || 'milan',
-  section: 'all', reorder: false,
+  section: 'all', reorder: false, selecting: false, selected: new Set(),
   sellTab: 'to_sell',
   pending: [],            // items being added
   processing: false,
@@ -416,6 +416,12 @@ async function loadAll() {
   ]);
   S.items = items; S.wishlist = wishlist; S.searches = searches; S.results = results; S.collages = collages;
   S.settings = settings || await must(sb.from('settings').insert({}).select().single());
+  // one-time: add the "fancy dresses" section right after dresses
+  if (!S.settings.data?.addedFancy) {
+    const o = [...(S.settings.section_order || DEFAULT_SECTIONS)];
+    if (!o.includes('fancy dresses')) o.splice(o.includes('dresses') ? o.indexOf('dresses') + 1 : o.length, 0, 'fancy dresses');
+    await saveSettings({ section_order: o, data: { ...(S.settings.data || {}), addedFancy: true } });
+  }
 }
 async function saveItem(it, patch) {
   Object.assign(it, patch, { updated_at: new Date().toISOString() });
@@ -448,6 +454,12 @@ function viewLogin() {
 
 function tile(it) {
   // clean grid: just the picture; name, favourite and city live on the item page
+  if (S.selecting) {
+    const on = S.selected.has(it.id);
+    return `<button class="tile" data-act="pick-item" data-id="${it.id}" aria-pressed="${on}" aria-label="${esc(it.name || 'untitled')}" style="border:none;background:none;padding:0;cursor:pointer">
+      <span class="pic" style="${on ? 'outline:2px solid var(--accent);outline-offset:-2px;' : ''}">${itemThumb(it)}</span>
+      <span style="position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:12px;border:2px solid ${on ? 'var(--accent)' : '#B8BFCC'};background:${on ? 'var(--accent)' : 'rgba(255,255,255,.9)'};color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1">${on ? '✓' : ''}</span></button>`;
+  }
   return `<a href="#/item/${it.id}" class="tile" aria-label="${esc(it.name || 'untitled')}"><span class="pic">${itemThumb(it)}</span></a>`;
 }
 
@@ -470,7 +482,7 @@ function viewCloset() {
   } else if (S.section === 'all') {
     body = secs.map((s) => {
       const list = closet.filter((x) => x.section === s); if (!list.length) return '';
-      return `<section style="margin-bottom:22px"><div class="section-head"><h2 class="hand">${esc(s)}</h2><span class="muted">${list.length}</span></div><div class="grid3">${list.map((i) => tile(i)).join('')}</div></section>`;
+      return `<section style="margin-bottom:22px"><div class="section-head"><h2 style="margin:0;font-size:17px;font-weight:600;color:#1F2B4D;text-transform:lowercase">${esc(s)}</h2><span class="muted">${list.length}</span></div><div class="grid3">${list.map((i) => tile(i)).join('')}</div></section>`;
     }).join('') || `<div class="empty">nothing in ${esc(S.city)} yet.</div>`;
   } else {
     const list = closet.filter((x) => (S.section === 'favourites' ? x.favourite : x.section === S.section));
@@ -486,9 +498,18 @@ function viewCloset() {
     </div>
     <div class="seg" role="group" aria-label="city">${['london', 'milan', 'all'].map((c) => `<button class="${S.city === c ? 'on' : ''}" data-act="city" data-v="${c}" aria-pressed="${S.city === c}">${c}</button>`).join('')}</div>
     <div class="chips">${chips}</div>
-    ${S.section === 'all' && S.items.length ? `<div class="between"><span class="muted">${S.reorder ? 'move sections up or down' : 'by section'}</span><button class="btn" style="height:38px;font-size:14px" data-act="reorder">${I.list}${S.reorder ? 'done' : 'reorder'}</button></div>` : ''}
+    ${S.items.length && !S.reorder ? `<div class="between"><span class="muted">${S.selecting ? `${S.selected.size} selected` : S.section === 'all' ? 'by section' : ''}</span><div class="row" style="gap:8px">
+      ${S.selecting ? `<button class="btn" style="height:38px;font-size:14px" data-act="select-all">select all</button>` : ''}
+      <button class="btn ${S.selecting ? 'dark' : ''}" style="height:38px;font-size:14px" data-act="selecting">${S.selecting ? 'cancel' : 'select'}</button>
+      ${S.section === 'all' && !S.selecting ? `<button class="btn" style="height:38px;font-size:14px" data-act="reorder">${I.list}reorder</button>` : ''}</div></div>` : ''}
+    ${S.reorder ? `<div class="between"><span class="muted">move sections up or down</span><button class="btn dark" style="height:38px;font-size:14px" data-act="reorder">done</button></div>` : ''}
     ${body}
-  </main>${nav('closet')}`;
+  </main>
+  ${S.selecting && S.selected.size ? `<div class="bar"><div class="bar-inner" style="flex-wrap:wrap">
+    <button class="btn" style="flex:1" data-act="bulk-city" data-v="london">move to london</button>
+    <button class="btn" style="flex:1" data-act="bulk-city" data-v="milan">move to milan</button>
+    <select class="btn" style="flex:1 1 100%" data-act="bulk-section" aria-label="move to section"><option value="">move to section…</option>${sections().map((x) => `<option>${esc(x)}</option>`).join('')}</select>
+  </div></div>` : ''}${nav('closet')}`;
 }
 
 function viewAdd() {
@@ -589,7 +610,8 @@ function viewList(id) {
     <div class="between"><a href="#/item/${it.id}" class="icon-btn" aria-label="back">${I.back}</a><h1 class="hand" style="font-size:26px">list this</h1><span style="width:44px"></span></div>
     <div class="row">${photos.map((p) => `<div class="thumb" style="width:72px;height:72px">${pic(p, '', 'photo')}</div>`).join('')}</div>
     <button class="btn ${S.prepared?.id === it.id ? 'accent' : ''} full" data-act="save-photos" ${S.preparing ? 'disabled' : ''}>${I.camera} ${S.preparing ? 'getting photos…' : S.prepared?.id === it.id ? 'tap to save — choose "save images"' : `get ${photos.length} photo${photos.length === 1 ? '' : 's'} for the listing`}</button>
-    <p class="muted small" style="margin:0">then open vinted or depop, add the photos, and copy each field across. empty fields: fill them on the item page first, or ask claude.</p>
+    ${(() => { const miss = [!it.condition && 'condition', !it.parcel_size && 'parcel size', !it.price && 'price', !photos.length && 'photos', !it.size && 'size'].filter(Boolean); return miss.length ? `<div class="card small" style="border-color:var(--red);color:var(--red)">still needed before listing: ${miss.join(', ')}. <a href="#/item/${it.id}" style="text-decoration:underline">add them on the item page</a>.</div>` : ''; })()}
+    <p class="muted small" style="margin:0">then open vinted, depop or ebay, add the photos, and copy each field across.</p>
     ${f.map(([k, v], i) => `<div class="card stack" style="gap:6px;padding:12px 14px">
       <div class="between"><span class="small muted">${k}</span><button class="btn" style="height:36px;font-size:14px;padding:0 12px" data-act="copy-field" data-i="${i}" ${v ? '' : 'disabled'}>copy</button></div>
       <div style="white-space:pre-wrap;font-size:15px;text-transform:none">${v ? esc(v) : '<span class="muted">—</span>'}</div></div>`).join('')}
@@ -618,10 +640,11 @@ function viewWishlist() {
     const status = good ? '<span class="pill accent">good price now</span>' : last?.error ? '<span class="pill">couldn’t read the price</span>' : w.last_checked ? '<span class="pill">watching</span>' : '<span class="pill">not checked yet</span>';
     const box = (k, label) => `<label style="background:${k === 'good_price' ? '#E8ECF3' : 'var(--tile)'};border-radius:10px;padding:6px 10px;display:flex;flex-direction:column;gap:2px"><span class="small muted">${label}</span><input type="text" inputmode="decimal" data-num="1" value="${esc(w[k] ?? '')}" placeholder="—" data-act="w-field" data-id="${w.id}" data-k="${k}" style="border:none;background:transparent;font-size:16px;font-weight:600;padding:0;width:100%"></label>`;
     return `<div class="card stack" style="gap:10px">
-      <div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0" class="stack">
+      <div class="row" style="align-items:flex-start">${w.image_path && /^https?:/.test(w.image_path) ? `<a href="${esc(w.url)}" target="_blank" rel="noopener" class="thumb" style="width:56px;height:56px;border-radius:10px;overflow:hidden;flex:none"><img src="${esc(w.image_path)}" alt="" class="photo" referrerpolicy="no-referrer" loading="lazy"></a>` : ''}<div style="flex:1;min-width:0" class="stack">
         <input value="${esc(w.name)}" placeholder="what is it?" data-act="w-field" data-id="${w.id}" data-k="name" style="border:none;background:transparent;font-weight:600;font-size:17px;padding:0" aria-label="name">
         <input value="${esc(w.shop)}" placeholder="shop" data-act="w-field" data-id="${w.id}" data-k="shop" class="small muted" style="border:none;background:transparent;padding:0;font-size:14px" aria-label="shop">
-        <div class="row" style="gap:8px">${status}${w.url ? `<a href="${esc(w.url)}" target="_blank" rel="noopener" class="pill" style="gap:4px">${I.link} open</a>` : ''}</div></div>
+        ${(() => { try { const u = new URL(w.url); return u.pathname.length <= 1 ? '<span class="small" style="color:var(--red)">this is the shop’s homepage — paste the product page link instead</span>' : ''; } catch { return ''; } })()}
+        <div class="row" style="gap:8px;flex-wrap:wrap">${status}${w.url ? `<a href="${esc(w.url)}" target="_blank" rel="noopener" class="pill" style="gap:4px">${I.link} open</a>` : ''}</div></div>
         <button class="icon-btn" data-act="w-del" data-id="${w.id}" aria-label="remove from wishlist">${I.x}</button></div>
       <div class="grid3" style="gap:8px">${box('current_price', 'now')}${box('usual_price', 'usually')}${box('good_price', 'good price')}</div>
       ${w.last_checked ? `<span class="small muted">checked ${new Date(w.last_checked).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}${w.history?.some((h) => h.price) ? ' · recent prices: ' + esc(w.history.filter((h) => h.price).slice(-4).map((h) => money(h.price, w.currency)).join(', ')) : ''}</span>` : ''}
@@ -902,7 +925,15 @@ const clickActs = {
   async fav(el) { const it = S.items.find((x) => x.id === el.dataset.id); await saveItem(it, { favourite: !it.favourite }); render(); },
   city(el) { S.city = el.dataset.v; localStorage.setItem('mc.city', S.city); render(); },
   section(el) { S.section = el.dataset.v; S.reorder = false; render(); },
-  reorder() { S.reorder = !S.reorder; render(); },
+  reorder() { S.reorder = !S.reorder; S.selecting = false; render(); },
+  selecting() { S.selecting = !S.selecting; S.selected = new Set(); render(); },
+  'pick-item'(el) { const id = el.dataset.id; S.selected.has(id) ? S.selected.delete(id) : S.selected.add(id); render(); },
+  'select-all'() {
+    const visible = S.items.filter((i) => i.status !== 'sold' && inCity(i) && (S.section === 'all' || (S.section === 'favourites' ? i.favourite : i.section === S.section)));
+    const all = visible.every((i) => S.selected.has(i.id));
+    S.selected = all ? new Set() : new Set(visible.map((i) => i.id)); render();
+  },
+  async 'bulk-city'(el) { await bulkUpdate({ city: el.dataset.v }, `moved to ${el.dataset.v}`); },
   async 'sec-up'(el) { const o = sections(); const i = +el.dataset.i; [o[i - 1], o[i]] = [o[i], o[i - 1]]; await saveSettings({ section_order: o }); render(); },
   async 'sec-down'(el) { const o = sections(); const i = +el.dataset.i; [o[i + 1], o[i]] = [o[i], o[i + 1]]; await saveSettings({ section_order: o }); render(); },
   async 'sec-del'(el) { await saveSettings({ section_order: sections().filter((s) => s !== el.dataset.v) }); render(); },
@@ -910,11 +941,14 @@ const clickActs = {
   'save-pending': savePending,
   hero(el) { S.showOriginal = el.dataset.v === 'orig' ? route().id : null; render(); },
   async move(el) { const it = S.items.find((x) => x.id === route().id); await saveItem(it, { city: el.dataset.v }); toast(`moved to ${el.dataset.v}`); render(); },
-  async status(el) { const it = S.items.find((x) => x.id === route().id); await saveItem(it, { status: el.dataset.v }); toast(el.dataset.v === 'to_sell' ? 'added to to sell' : 'back in your closet'); render(); },
+  async status(el) {
+    const it = S.items.find((x) => x.id === route().id); const patch = { status: el.dataset.v };
+    if (el.dataset.v === 'to_sell' && !it.parcel_size) patch.parcel_size = ['coats', 'shoes', 'bags'].includes(it.section) ? 'medium' : 'small';
+    await saveItem(it, patch); toast(el.dataset.v === 'to_sell' ? 'added to to sell' : 'back in your closet'); render(); },
   async 'mark-listed'() {
     const it = S.items.find((x) => x.id === route().id);
-    const where = prompt('where is it listed? (vinted, depop or both)', 'vinted'); if (where === null) return;
-    const on = ['vinted', 'depop'].filter((w) => where.toLowerCase().includes(w) || where.toLowerCase().includes('both'));
+    const where = prompt('where is it listed? (vinted, depop, ebay — or several)', 'vinted'); if (where === null) return;
+    const on = ['vinted', 'depop', 'ebay'].filter((w) => where.toLowerCase().includes(w) || where.toLowerCase().includes('all'));
     await saveItem(it, { status: 'listed', listed_on: on.length ? on : ['vinted'] }); render();
   },
   async 'mark-sold'() {
@@ -993,6 +1027,14 @@ const clickActs = {
     if (!data.session) $('#login-err').textContent = 'check your email and tap the confirmation link, then come back and sign in.';
   },
 };
+async function bulkUpdate(patch, msg) {
+  const ids = [...S.selected]; if (!ids.length) return;
+  const updated_at = new Date().toISOString();
+  await must(sb.from('items').update({ ...patch, updated_at }).in('id', ids));
+  for (const it of S.items) if (S.selected.has(it.id)) Object.assign(it, patch, { updated_at });
+  toast(`${ids.length} item${ids.length === 1 ? '' : 's'} ${msg}`);
+  S.selected = new Set(); S.selecting = false; render();
+}
 async function saveCollage(c) { c.updated_at = new Date().toISOString(); await must(sb.from('collages').update({ layout: c.layout, name: c.name, updated_at: c.updated_at }).eq('id', c.id)); }
 
 document.addEventListener('click', async (ev) => {
@@ -1011,6 +1053,7 @@ document.addEventListener('change', async (ev) => {
     else if (act === 'autosort') { S.autoSort = el.checked; localStorage.setItem('mc.autoSort', el.checked ? 'on' : 'off'); }
     else if (act === 'multi') { S.multi = el.checked; render(); }
     else if (act === 'p-section') S.pending[+el.dataset.i].section = el.value;
+    else if (act === 'bulk-section' && el.value) await bulkUpdate({ section: el.value }, `moved to ${el.value}`);
     else if (act === 'p-city') S.pending[+el.dataset.i].city = el.value;
     else if (act === 'colour-add' && el.value) { const it = S.items.find((x) => x.id === route().id); if (!it.colours.includes(el.value)) await saveItem(it, { colours: [...it.colours, el.value] }); render(); }
     else if (act === 'field' && el.tagName === 'SELECT') { const it = S.items.find((x) => x.id === route().id); await saveItem(it, { [el.dataset.k]: el.value }); render(); }
@@ -1084,7 +1127,7 @@ function bindBoard(id) {
 }
 
 // ---------- start ----------
-window.addEventListener('hashchange', () => { S.sheet = null; if (route().name !== 'collage') S.selPiece = null; render(); });
+window.addEventListener('hashchange', () => { S.sheet = null; S.selecting = false; S.selected = new Set(); if (route().name !== 'collage') S.selPiece = null; render(); });
 sb.auth.onAuthStateChange((_e, session) => {
   // run outside the auth callback: calling supabase inside it can stall
   setTimeout(async () => {
