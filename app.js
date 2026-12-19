@@ -1,0 +1,826 @@
+// marti's closet — a small personal wardrobe app.
+// Data and photos live in your own Supabase project; this page holds no secrets.
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+const SUPABASE_URL = 'https://pzaonzjquautnuwvunpw.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_62jzgP7_vYQ4JTMph9vOlw_m_KV01ty';
+const BUCKET = 'closet';
+const BG_REMOVAL_URL = 'https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm';
+const JSZIP_URL = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';
+
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+
+// ---------- constants ----------
+const CITIES = ['london', 'milan'];
+const DEFAULT_SECTIONS = ['tops', 'shirts', 'knits', 'trousers', 'jeans', 'skirts', 'dresses', 'coats', 'shoes', 'bags', 'accessories'];
+const CONDITIONS = ['new with tags', 'new without tags', 'very good', 'good', 'satisfactory'];
+const PARCELS = ['small', 'medium', 'large'];
+const COLOURS = {
+  black: '#1a1a1a', grey: '#8a8a8a', white: '#f4f4f2', cream: '#efe6d0', beige: '#d8c3a0', apricot: '#f2b88f',
+  orange: '#e8792b', coral: '#f07a6a', red: '#c62828', burgundy: '#7b1e2e', pink: '#f2a5c0', rose: '#d98b9a',
+  purple: '#6f3c8f', lilac: '#c3a6d8', 'light blue': '#a9c8e8', blue: '#2f5fb3', navy: '#1f2b4d', turquoise: '#2bb3b1',
+  mint: '#a8e0c6', green: '#3d8b3d', 'dark green': '#234d2c', khaki: '#8f8a55', brown: '#6b4a2f', mustard: '#c9a227',
+  yellow: '#f2d94e', silver: '#c0c0c0', gold: '#c9a54a'
+};
+const SOURCES = ['shops', 'vinted', 'depop', 'vintage'];
+const REGIONS = ['italy', 'uk', 'us'];
+
+// ---------- icons ----------
+const I = {
+  plus: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  back: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+  heart: (on) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg>`,
+  closet: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 4a2 2 0 0 1 2 2c0 1-2 1.5-2 3l8 5v2H4v-2l8-5"/></svg>',
+  collage: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="7" height="9" rx="1.5"/><rect x="13" y="4" width="7" height="5" rx="1.5"/><rect x="13" y="11" width="7" height="9" rx="1.5"/><rect x="4" y="15" width="7" height="5" rx="1.5"/></svg>',
+  tag: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg>',
+  search: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>',
+  gear: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>',
+  pin: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2"/></svg>',
+  camera: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  up: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>',
+  down: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
+  x: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  list: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
+  link: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>'
+};
+const BUBBLE_TAIL = '<svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true"><path d="M0 0 C1 7 6 12 16 14 C9 14.5 3 12.5 0 9 Z" fill="#E5E5EA"/></svg>';
+
+// ---------- state ----------
+const S = {
+  user: null, loading: true,
+  items: [], settings: null, wishlist: [], searches: [], results: [], collages: [],
+  city: localStorage.getItem('mc.city') || 'milan',
+  section: 'all', reorder: false,
+  sellTab: 'to_sell',
+  pending: [],            // items being added
+  processing: false,
+  autoCut: localStorage.getItem('mc.autoCut') !== 'off',
+  searchFilter: 'all',
+  selPiece: null,
+  sheet: null,
+};
+const urlCache = new Map();
+
+// ---------- helpers ----------
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = (v, cur = '€') => (v === null || v === undefined || v === '' ? '—' : `${cur}${Number(v).toLocaleString('en-GB', { maximumFractionDigits: 2 })}`);
+const uid = () => S.user?.id;
+const parseNum = (v) => { const n = Number(String(v).replace(/[^0-9.,-]/g, '').replace(',', '.')); return String(v).trim() === '' || Number.isNaN(n) ? null : n; };
+function toast(msg, ms = 2600) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), ms);
+}
+function route() {
+  const h = location.hash.replace(/^#\/?/, '') || 'closet';
+  const [name, id, sub] = h.split('/');
+  return { name, id, sub };
+}
+function go(path) { location.hash = '#/' + path; }
+function sections() {
+  const order = S.settings?.section_order?.length ? [...S.settings.section_order] : [...DEFAULT_SECTIONS];
+  for (const it of S.items) if (it.section && !order.includes(it.section)) order.push(it.section);
+  return order;
+}
+const inCity = (it) => S.city === 'all' || it.city === S.city;
+const debouncers = new Map();
+function debounce(key, fn, ms = 600) { clearTimeout(debouncers.get(key)); debouncers.set(key, setTimeout(fn, ms)); }
+
+async function must(p) {
+  const { data, error } = await p;
+  if (error) { console.error(error); toast('something went wrong: ' + (error.message || error)); throw error; }
+  return data;
+}
+
+// ---------- photos ----------
+async function signedUrls(paths) {
+  const need = [...new Set(paths.filter((p) => p && !urlCache.has(p)))];
+  if (!need.length) return;
+  for (let i = 0; i < need.length; i += 100) {
+    const chunk = need.slice(i, i + 100);
+    const { data, error } = await sb.storage.from(BUCKET).createSignedUrls(chunk, 60 * 60 * 24 * 6);
+    if (error) { console.error(error); continue; }
+    for (const d of data) if (d.signedUrl) urlCache.set(d.path, d.signedUrl);
+  }
+}
+async function hydrateImages() {
+  const imgs = [...document.querySelectorAll('img[data-path]')];
+  await signedUrls(imgs.map((i) => i.dataset.path));
+  for (const img of imgs) { const u = urlCache.get(img.dataset.path); if (u && img.src !== u) img.src = u; }
+}
+const pic = (path, alt = '', cls = '') => path
+  ? `<img data-path="${esc(path)}" alt="${esc(alt)}" class="${cls}" loading="lazy">`
+  : `<span class="muted small">no photo</span>`;
+const itemPic = (it) => it.image_path ? pic(it.image_path, it.name) : pic(it.original_path, it.name, 'photo');
+
+async function upload(path, blob) {
+  await must(sb.storage.from(BUCKET).upload(path, blob, { upsert: true, contentType: blob.type || 'image/jpeg', cacheControl: '31536000' }));
+  urlCache.delete(path);
+  return path;
+}
+
+function loadImage(fileOrBlob) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(fileOrBlob);
+    const img = new Image();
+    img.onload = () => { res(img); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+    img.onerror = () => rej(new Error('could not read this photo'));
+    img.src = url;
+  });
+}
+function canvasFrom(img, max) {
+  const s = Math.min(1, max / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round((img.naturalWidth || img.width) * s); c.height = Math.round((img.naturalHeight || img.height) * s);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
+const toBlob = (c, type, q) => new Promise((r) => c.toBlob(r, type, q));
+async function encodeCutout(c) {
+  const webp = await toBlob(c, 'image/webp', 0.86);
+  if (webp && webp.type === 'image/webp') return webp;
+  return toBlob(c, 'image/png');
+}
+function hasAlpha(c) {
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  let transparent = 0;
+  for (let i = 3; i < d.length; i += 4 * 7) if (d[i] < 200) transparent++;
+  return transparent / (d.length / 28) > 0.05;
+}
+function trim(c, pad = 12) {
+  const ctx = c.getContext('2d'); const { width: w, height: h } = c;
+  const d = ctx.getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = 0, y1 = 0;
+  for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) {
+    if (d[(y * w + x) * 4 + 3] > 16) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  if (x1 <= x0 || y1 <= y0) return c;
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w, x1 + pad); y1 = Math.min(h, y1 + pad);
+  const out = document.createElement('canvas'); out.width = x1 - x0; out.height = y1 - y0;
+  out.getContext('2d').drawImage(c, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+  return out;
+}
+
+// colour detection: k-means on the cut-out's visible pixels, matched to vinted-style colour names
+function toLab([r, g, b]) {
+  const f = (v) => { v /= 255; return v > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92; };
+  let R = f(r), G = f(g), B = f(b);
+  let X = (R * 0.4124 + G * 0.3576 + B * 0.1805) / 0.95047, Y = R * 0.2126 + G * 0.7152 + B * 0.0722, Z = (R * 0.0193 + G * 0.1192 + B * 0.9505) / 1.08883;
+  const g3 = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+  X = g3(X); Y = g3(Y); Z = g3(Z);
+  return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)];
+}
+const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const COLOUR_LAB = Object.entries(COLOURS).map(([n, h]) => [n, toLab(hexRgb(h))]);
+function nearestColour(rgb) {
+  const L = toLab(rgb); let best = null, bd = Infinity;
+  for (const [n, l] of COLOUR_LAB) { const d = (L[0] - l[0]) ** 2 + (L[1] - l[1]) ** 2 + (L[2] - l[2]) ** 2; if (d < bd) { bd = d; best = n; } }
+  return best;
+}
+function detectColours(c, transparentBg) {
+  const ctx = c.getContext('2d'); const { width: w, height: h } = c;
+  const d = ctx.getImageData(0, 0, w, h).data; const px = [];
+  const step = Math.max(1, Math.floor(Math.sqrt((w * h) / 5000)));
+  for (let y = 0; y < h; y += step) for (let x = 0; x < w; x += step) {
+    if (!transparentBg) { const cx = Math.abs(x / w - 0.5), cy = Math.abs(y / h - 0.5); if (cx > 0.3 || cy > 0.35) continue; }
+    const i = (y * w + x) * 4; if (d[i + 3] < 200) continue; px.push([d[i], d[i + 1], d[i + 2]]);
+  }
+  if (px.length < 20) return [];
+  const k = 3; let cents = [px[0], px[Math.floor(px.length / 2)], px[px.length - 1]].map((p) => [...p]); let counts = [];
+  for (let it = 0; it < 10; it++) {
+    const sums = cents.map(() => [0, 0, 0]); counts = cents.map(() => 0);
+    for (const p of px) {
+      let bi = 0, bd = Infinity;
+      cents.forEach((cc, j) => { const dd = (p[0] - cc[0]) ** 2 + (p[1] - cc[1]) ** 2 + (p[2] - cc[2]) ** 2; if (dd < bd) { bd = dd; bi = j; } });
+      sums[bi][0] += p[0]; sums[bi][1] += p[1]; sums[bi][2] += p[2]; counts[bi]++;
+    }
+    cents = cents.map((cc, j) => (counts[j] ? sums[j].map((s) => s / counts[j]) : cc));
+  }
+  const ranked = cents.map((cc, j) => ({ name: nearestColour(cc), share: counts[j] / px.length })).sort((a, b) => b.share - a.share);
+  const out = [];
+  for (const r of ranked) if (r.share >= 0.2 && !out.includes(r.name)) out.push(r.name);
+  return out.slice(0, 2);
+}
+
+let bgModule = null;
+async function cutOut(blob, onProgress) {
+  if (!bgModule) bgModule = await import(BG_REMOVAL_URL);
+  return bgModule.removeBackground(blob, {
+    model: 'isnet_quint8',
+    output: { format: 'image/png' },
+    progress: (key, cur, total) => { if (key.startsWith('fetch') && total) onProgress?.(cur / total); },
+  });
+}
+
+// prepare one photo: original (jpeg) + cut-out + colours
+async function preparePhoto(file, onStep) {
+  const img = await loadImage(file);
+  const big = canvasFrom(img, 1600);
+  const original = await toBlob(big, 'image/jpeg', 0.82);
+  let cut = null; let note = '';
+  if (hasAlpha(big)) {
+    cut = trim(canvasFrom(img, 1000));
+  } else if (S.autoCut) {
+    try {
+      onStep?.('cutting out…');
+      const small = canvasFrom(img, 1024);
+      const input = await toBlob(small, 'image/jpeg', 0.9);
+      const pngBlob = await cutOut(input, (p) => onStep?.(`getting ready (first time only) ${Math.round(p * 100)}%`));
+      cut = trim(canvasFrom(await loadImage(pngBlob), 1000));
+    } catch (e) {
+      console.error(e); note = "couldn't cut this one out — the original photo is used";
+    }
+  }
+  const colourSrc = cut || big;
+  const colours = detectColours(colourSrc, !!cut);
+  const cutBlob = cut ? await encodeCutout(cut) : null;
+  return {
+    original, cut: cutBlob, colours, note,
+    preview: URL.createObjectURL(cutBlob || original),
+  };
+}
+
+// ---------- data ----------
+async function loadAll() {
+  const [items, settings, wishlist, searches, results, collages] = await Promise.all([
+    must(sb.from('items').select('*').order('created_at', { ascending: true })),
+    must(sb.from('settings').select('*').maybeSingle()),
+    must(sb.from('wishlist').select('*').order('created_at', { ascending: false })),
+    must(sb.from('searches').select('*').order('created_at', { ascending: false })),
+    must(sb.from('search_results').select('*').order('created_at', { ascending: false })),
+    must(sb.from('collages').select('*').order('updated_at', { ascending: false })),
+  ]);
+  S.items = items; S.wishlist = wishlist; S.searches = searches; S.results = results; S.collages = collages;
+  S.settings = settings || await must(sb.from('settings').insert({}).select().single());
+}
+async function saveItem(it, patch) {
+  Object.assign(it, patch, { updated_at: new Date().toISOString() });
+  await must(sb.from('items').update({ ...patch, updated_at: it.updated_at }).eq('id', it.id));
+}
+async function saveSettings(patch) {
+  Object.assign(S.settings, patch);
+  await must(sb.from('settings').update(patch).eq('user_id', uid()));
+}
+
+// ---------- views ----------
+function nav(active) {
+  const tab = (key, href, icon, label) => `<a href="#/${href}" class="${active === key ? 'on' : ''}" ${active === key ? 'aria-current="page"' : ''}>${icon}<span>${label}</span></a>`;
+  return `<nav class="nav" aria-label="main">${tab('closet', 'closet', I.closet, 'closet')}${tab('collages', 'collages', I.collage, 'collages')}${tab('sell', 'sell', I.tag, 'to sell')}${tab('wishlist', 'wishlist', I.heart(false).replace('18', '22').replace('18', '22'), 'wishlist')}${tab('search', 'search', I.search, 'search')}</nav>`;
+}
+
+function viewLogin() {
+  return `<main class="login">
+    <h1 class="bubble">marti's closet${BUBBLE_TAIL}</h1>
+    <p class="muted">sign in to your closet.</p>
+    <form id="login" class="stack">
+      <label class="stack" style="gap:6px"><span class="small muted">email</span><input class="input" type="email" name="email" autocomplete="username" required></label>
+      <label class="stack" style="gap:6px"><span class="small muted">password</span><input class="input" type="password" name="password" autocomplete="current-password" minlength="8" required></label>
+      <div class="err" id="login-err"></div>
+      <button class="btn dark full" type="submit">sign in</button>
+      <button class="btn full" type="button" data-act="signup">first time? create my account</button>
+    </form>
+  </main>`;
+}
+
+function tile(it, small) {
+  return `<div class="tile">
+    <a href="#/item/${it.id}" class="pic">${itemPic(it)}</a>
+    ${S.city === 'all' ? `<span class="badge">${it.city === 'london' ? 'ldn' : 'mil'}</span>` : ''}
+    <button class="heart" data-act="fav" data-id="${it.id}" aria-label="${it.favourite ? 'remove from' : 'add to'} favourites" aria-pressed="${it.favourite}">${I.heart(it.favourite)}</button>
+    <a href="#/item/${it.id}" class="label"${small ? '' : ' style="font-size:15px"'}>${esc(it.name || 'untitled')}</a>
+  </div>`;
+}
+
+function viewCloset() {
+  const closet = S.items.filter((i) => i.status !== 'sold' && inCity(i));
+  const secs = sections();
+  const chips = ['all', 'favourites', ...secs].map((s) => `<button class="chip ${S.section === s ? 'on' : ''}" data-act="section" data-v="${esc(s)}">${esc(s)}</button>`).join('');
+  let body = '';
+  if (!S.items.length) {
+    body = `<div class="empty stack"><p>your closet is empty.</p><p class="small">tap <b>+</b> to add photos — you can pick lots at once.</p></div>`;
+  } else if (S.section === 'all' && S.reorder) {
+    body = `<div class="card" style="padding:4px 6px 4px 14px">${secs.map((s, i) => {
+      const n = closet.filter((x) => x.section === s).length;
+      return `<div class="row" style="border-bottom:1px solid var(--tile);min-height:48px"><span style="flex:1;font-size:16px;font-weight:600">${esc(s)}</span><span class="muted">${n}</span>
+        <button class="icon-btn" data-act="sec-up" data-i="${i}" aria-label="move ${esc(s)} up" ${i === 0 ? 'disabled style="opacity:.25"' : ''}>${I.up}</button>
+        <button class="icon-btn" data-act="sec-down" data-i="${i}" aria-label="move ${esc(s)} down" ${i === secs.length - 1 ? 'disabled style="opacity:.25"' : ''}>${I.down}</button>
+        ${n === 0 ? `<button class="icon-btn" data-act="sec-del" data-v="${esc(s)}" aria-label="remove section ${esc(s)}">${I.x}</button>` : ''}</div>`;
+    }).join('')}
+      <form id="add-section" class="row" style="padding:8px 0"><input class="input" name="name" placeholder="new section, e.g. swimwear" style="height:42px"><button class="btn" type="submit" style="height:42px">add</button></form></div>`;
+  } else if (S.section === 'all') {
+    body = secs.map((s) => {
+      const list = closet.filter((x) => x.section === s); if (!list.length) return '';
+      return `<section style="margin-bottom:22px"><div class="section-head"><h2 class="hand">${esc(s)}</h2><span class="muted">${list.length}</span></div><div class="grid3">${list.map((i) => tile(i, true)).join('')}</div></section>`;
+    }).join('') || `<div class="empty">nothing in ${esc(S.city)} yet.</div>`;
+  } else {
+    const list = closet.filter((x) => (S.section === 'favourites' ? x.favourite : x.section === S.section));
+    body = list.length ? `<div class="grid2">${list.map((i) => tile(i)).join('')}</div>` : `<div class="empty">nothing here yet.</div>`;
+  }
+  return `<main class="screen stack">
+    <div class="between">
+      <div class="stack" style="gap:4px"><h1 class="bubble">marti's closet${BUBBLE_TAIL}</h1><span class="muted">${closet.length} items</span></div>
+      <div class="row" style="gap:6px">
+        <a href="#/more" class="round-btn light" aria-label="settings and backup">${I.gear}</a>
+        <label class="round-btn" aria-label="add items">${I.plus}<input type="file" accept="image/*" multiple hidden data-act="pick"></label>
+      </div>
+    </div>
+    <div class="seg" role="group" aria-label="city">${['london', 'milan', 'all'].map((c) => `<button class="${S.city === c ? 'on' : ''}" data-act="city" data-v="${c}" aria-pressed="${S.city === c}">${c}</button>`).join('')}</div>
+    <div class="chips">${chips}</div>
+    ${S.section === 'all' && S.items.length ? `<div class="between"><span class="muted">${S.reorder ? 'move sections up or down' : 'by section'}</span><button class="btn" style="height:38px;font-size:14px" data-act="reorder">${I.list}${S.reorder ? 'done' : 'reorder'}</button></div>` : ''}
+    ${body}
+  </main>${nav('closet')}`;
+}
+
+function viewAdd() {
+  const secs = sections();
+  const rows = S.pending.map((p, i) => `<div class="card stack" style="gap:10px">
+    <div class="row" style="align-items:flex-start">
+      <div class="thumb" style="width:96px;height:96px">${p.preview ? `<img src="${p.preview}" alt="" class="${p.cut ? '' : 'photo'}">` : ''}</div>
+      <div class="stack" style="gap:8px;flex:1;min-width:0">
+        ${p.status !== 'ready' ? `<span class="muted small">${esc(p.status)}</span>${p.pct != null ? `<div class="progress"><div style="width:${Math.round(p.pct * 100)}%"></div></div>` : ''}` : `
+        <input class="input" style="height:42px" data-act="p-name" data-i="${i}" value="${esc(p.name)}" placeholder="name, e.g. white poplin shirt" aria-label="name">
+        <div class="row"><select class="input" style="height:42px" data-act="p-section" data-i="${i}" aria-label="section">${secs.map((s) => `<option ${p.section === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
+        <select class="input" style="height:42px" data-act="p-city" data-i="${i}" aria-label="city">${CITIES.map((c) => `<option ${p.city === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>`}
+        ${p.note ? `<span class="small" style="color:var(--red)">${esc(p.note)}</span>` : ''}
+      </div>
+      <button class="icon-btn" data-act="p-remove" data-i="${i}" aria-label="remove this photo">${I.x}</button>
+    </div>
+    ${p.colours?.length ? `<div class="row small">${p.colours.map((c) => `<span class="swatch" style="background:${COLOURS[c]}"></span><span>${c}</span>`).join('')}</div>` : ''}
+  </div>`).join('');
+  const ready = S.pending.filter((p) => p.status === 'ready').length;
+  return `<main class="screen has-bar stack">
+    <div class="between"><a href="#/closet" class="icon-btn" aria-label="back">${I.back}</a><h1 class="hand" style="font-size:26px">add items</h1><span style="width:44px"></span></div>
+    <label class="row card" style="justify-content:space-between"><span>cut out backgrounds automatically</span><input type="checkbox" data-act="autocut" ${S.autoCut ? 'checked' : ''} style="width:22px;height:22px"></label>
+    <p class="muted small" style="margin:0">tip: one item per photo, on a plain background, in daylight. the first cut-out downloads a helper (about 40 mb), so use wi-fi.</p>
+    ${rows || '<div class="empty">no photos yet.</div>'}
+    <label class="btn ghost full">${I.plus} add more photos<input type="file" accept="image/*" multiple hidden data-act="pick"></label>
+  </main>
+  <div class="bar"><div class="bar-inner"><button class="btn accent full" data-act="save-pending" ${ready && !S.processing ? '' : 'disabled'}>${S.processing ? 'preparing photos…' : `save ${ready} item${ready === 1 ? '' : 's'}`}</button></div></div>${nav('closet')}`;
+}
+
+function listingReady(it) {
+  const f = ['category', 'colours', 'brand', 'size', 'fabric', 'condition', 'price', 'parcel_size'];
+  const done = f.filter((k) => (k === 'colours' ? it.colours?.length : it[k] !== null && it[k] !== undefined && it[k] !== '')).length;
+  return [done, f.length];
+}
+
+function viewItem(id) {
+  const it = S.items.find((x) => x.id === id);
+  if (!it) return `<main class="screen"><a href="#/closet" class="icon-btn">${I.back}</a><div class="empty">this item isn't here any more.</div></main>${nav('closet')}`;
+  const secs = sections();
+  const [done, total] = listingReady(it);
+  const showOriginal = S.showOriginal === it.id;
+  const heroPath = showOriginal || !it.image_path ? it.original_path : it.image_path;
+  const other = it.city === 'london' ? 'milan' : 'london';
+  const field = (k, label, ph, type = 'text') => `<div class="field"><label for="f-${k}">${label}</label><input id="f-${k}" type="text" ${type === 'number' ? 'inputmode="decimal" data-num="1"' : ''} value="${esc(it[k] ?? '')}" placeholder="${ph}" data-act="field" data-k="${k}"></div>`;
+  const select = (k, label, opts) => `<div class="field"><label for="f-${k}">${label}</label><select id="f-${k}" data-act="field" data-k="${k}"><option value="">choose</option>${opts.map((o) => `<option ${it[k] === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div>`;
+  const statusAction = {
+    closet: `<button class="btn accent" style="flex:1" data-act="status" data-v="to_sell">${I.tag} sell this</button>`,
+    to_sell: `<button class="btn accent" style="flex:1" data-act="mark-listed">mark as listed</button>`,
+    listed: `<button class="btn accent" style="flex:1" data-act="mark-sold">mark as sold</button>`,
+    sold: `<button class="btn" style="flex:1" data-act="status" data-v="closet">back to my closet</button>`,
+  }[it.status] || '';
+  return `<main class="screen has-bar stack">
+    <div class="between"><a href="javascript:history.back()" class="icon-btn" aria-label="back">${I.back}</a>
+      <div class="row" style="gap:0"><button class="icon-btn" data-act="fav" data-id="${it.id}" style="color:var(--accent)" aria-label="${it.favourite ? 'remove from' : 'add to'} favourites" aria-pressed="${it.favourite}">${I.heart(it.favourite).replace(/18/g, '22')}</button>
+      <button class="icon-btn" data-act="delete-item" aria-label="delete item">${I.x}</button></div></div>
+    <div class="hero">${pic(heroPath, it.name, heroPath === it.original_path ? 'photo' : '')}</div>
+    ${it.image_path && it.original_path ? `<div class="row" style="justify-content:center"><button class="chip ${showOriginal ? '' : 'on'}" data-act="hero" data-v="cut">clean cut-out</button><button class="chip ${showOriginal ? 'on' : ''}" data-act="hero" data-v="orig">original photo</button></div>` : ''}
+    <div class="stack" style="gap:2px">
+      <input class="hand" style="font-size:24px;border:none;background:transparent;padding:0;width:100%" value="${esc(it.name)}" placeholder="name this piece" data-act="field" data-k="name" aria-label="name">
+      <select data-act="field" data-k="section" class="muted" style="border:none;background:transparent;padding:0;font-size:15px;width:max-content" aria-label="section">${secs.map((s) => `<option ${it.section === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
+    </div>
+    <div class="row" style="flex-wrap:wrap">${(it.colours || []).map((c) => `<button class="chip" data-act="colour-del" data-v="${esc(c)}" aria-label="remove colour ${esc(c)}" style="display:flex;align-items:center;gap:6px"><span class="swatch" style="background:${COLOURS[c] || '#ccc'}"></span>${esc(c)} ×</button>`).join('')}
+      <select class="chip" data-act="colour-add" aria-label="add a colour"><option value="">+ colour</option>${Object.keys(COLOURS).map((c) => `<option>${c}</option>`).join('')}</select></div>
+    <div class="between card" style="padding:6px 6px 6px 14px"><span class="row" style="gap:8px">${I.pin} in ${esc(it.city)}</span><button class="btn" style="height:38px;font-size:14px" data-act="move" data-v="${other}">move to ${other}</button></div>
+    ${it.status !== 'closet' ? `<div class="row"><span class="pill accent">${{ to_sell: 'ready to list', listed: 'listed' + (it.listed_on?.length ? ' on ' + it.listed_on.join(' & ') : ''), sold: 'sold' + (it.sold_price ? ' for ' + money(it.sold_price) : '') }[it.status]}</span></div>` : ''}
+    <section class="card stack" style="gap:2px">
+      <div class="between" style="padding-bottom:4px"><h2 class="hand" style="font-size:17px">listing details</h2><span class="small" style="font-weight:600;color:var(--accent)">${done} of ${total} ready</span></div>
+      ${field('category', 'category', 'e.g. women › tops › shirts')}
+      ${field('brand', 'brand', 'add brand')}
+      ${field('size', 'size', 'add size')}
+      ${field('fabric', 'fabric', 'e.g. 100% cotton')}
+      ${select('condition', 'condition', CONDITIONS)}
+      ${field('price', 'price (€)', 'add price', 'number')}
+      ${select('parcel_size', 'parcel size', PARCELS)}
+      <div class="field" style="align-items:flex-start;padding-top:10px"><label for="f-notes">notes</label><textarea id="f-notes" rows="2" style="flex:1;border:none;background:transparent;font-size:16px;resize:vertical" placeholder="anything a buyer should know" data-act="field" data-k="notes">${esc(it.notes)}</textarea></div>
+      <div class="row" style="padding-top:10px;flex-wrap:wrap;gap:8px">
+        ${it.label_path ? `<div class="thumb">${pic(it.label_path, 'label', 'photo')}</div>` : ''}
+        ${(it.extra_paths || []).map((p) => `<div class="thumb">${pic(p, 'extra photo', 'photo')}</div>`).join('')}
+      </div>
+      <label class="btn ghost full" style="margin-top:6px">${I.camera} ${it.label_path ? 'replace label photo' : 'add a photo of the label'}<input type="file" accept="image/*" hidden data-act="label"></label>
+      <label class="btn ghost full" style="margin-top:6px">${I.camera} add extra photos for listings<input type="file" accept="image/*" multiple hidden data-act="extras"></label>
+      ${it.status !== 'closet' ? `<button class="btn full" style="margin-top:6px" data-act="copy-listing">copy listing text</button>` : ''}
+    </section>
+  </main>
+  <div class="bar"><div class="bar-inner"><a href="#/collages" class="btn" aria-label="collages" style="width:52px;padding:0">${I.collage}</a>${statusAction}</div></div>${nav('closet')}`;
+}
+
+function viewSell() {
+  const groups = [['to_sell', 'to sell'], ['listed', 'listed'], ['sold', 'sold']];
+  const row = (it) => `<a href="#/item/${it.id}" class="list-row"><div class="thumb">${itemPic(it)}</div>
+    <div style="flex:1;min-width:0"><div style="font-weight:600">${esc(it.name || 'untitled')}</div><div class="muted small">${esc(it.city)}${it.size ? ' · size ' + esc(it.size) : ''} · ${it.status === 'sold' ? 'sold ' + money(it.sold_price) : money(it.price)}</div></div>
+    <span class="pill ${it.status === 'sold' ? 'dark' : ''}">${it.status === 'to_sell' ? listingReady(it).join(' of ') : it.status === 'listed' ? (it.listed_on || []).join(' & ') || 'listed' : 'sold'}</span></a>`;
+  const ready = S.items.filter((i) => i.status === 'to_sell').length;
+  const earned = S.items.filter((i) => i.status === 'sold').reduce((a, i) => a + (Number(i.sold_price) || 0), 0);
+  return `<main class="screen stack">
+    <h1 class="hand">to sell</h1>
+    <div class="card stack" style="gap:4px"><b>${ready} item${ready === 1 ? '' : 's'} ready to list</b><span class="small muted">tell claude "list my to sell items" and it will write the listings and post them on vinted or depop. you approve each one.${earned ? ` sold so far: ${money(earned)}.` : ''}</span></div>
+    ${groups.map(([k, label]) => { const list = S.items.filter((i) => i.status === k); return `<section><div class="between"><h2 class="hand" style="font-size:17px">${label}</h2><span class="muted">${list.length}</span></div>${list.length ? list.map(row).join('') : '<p class="muted small" style="margin:4px 0 0">nothing here yet.</p>'}</section>`; }).join('')}
+  </main>${nav('sell')}`;
+}
+
+function viewWishlist() {
+  const card = (w) => {
+    const good = w.good_price != null && w.current_price != null && Number(w.current_price) <= Number(w.good_price);
+    const status = good ? '<span class="pill accent">good price now</span>' : w.last_checked ? '<span class="pill">watching</span>' : '<span class="pill">not checked yet</span>';
+    const box = (k, label) => `<label style="background:${k === 'good_price' ? '#DDE4EE' : 'var(--tile)'};border-radius:10px;padding:6px 10px;display:flex;flex-direction:column;gap:2px"><span class="small muted">${label}</span><input type="text" inputmode="decimal" data-num="1" value="${esc(w[k] ?? '')}" placeholder="—" data-act="w-field" data-id="${w.id}" data-k="${k}" style="border:none;background:transparent;font-size:16px;font-weight:600;padding:0;width:100%"></label>`;
+    return `<div class="card stack" style="gap:10px">
+      <div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0" class="stack">
+        <input value="${esc(w.name)}" placeholder="what is it?" data-act="w-field" data-id="${w.id}" data-k="name" style="border:none;background:transparent;font-weight:600;font-size:17px;padding:0" aria-label="name">
+        <input value="${esc(w.shop)}" placeholder="shop" data-act="w-field" data-id="${w.id}" data-k="shop" class="small muted" style="border:none;background:transparent;padding:0;font-size:14px" aria-label="shop">
+        <div class="row" style="gap:8px">${status}${w.url ? `<a href="${esc(w.url)}" target="_blank" rel="noopener" class="pill" style="gap:4px">${I.link} open</a>` : ''}</div></div>
+        <button class="icon-btn" data-act="w-del" data-id="${w.id}" aria-label="remove from wishlist">${I.x}</button></div>
+      <div class="grid3" style="gap:8px">${box('current_price', 'now')}${box('usual_price', 'usually')}${box('good_price', 'good price')}</div>
+      ${w.history?.length ? `<span class="small muted">last seen: ${esc(w.history.slice(-3).map((h) => `${money(h.price, w.currency)} ${h.where || ''}`).join(' · '))}</span>` : ''}
+    </div>`;
+  };
+  return `<main class="screen stack">
+    <h1 class="hand">wishlist</h1>
+    <form id="add-wish" class="row"><input class="input" name="url" type="url" placeholder="paste a product link" aria-label="product link"><button class="btn dark" type="submit">add</button></form>
+    ${S.wishlist.length ? S.wishlist.map(card).join('') : '<div class="empty">paste a link to start watching a price.</div>'}
+    <p class="muted small">price checks run when you ask claude ("check my wishlist"), or on a schedule claude sets up for you.</p>
+  </main>${nav('wishlist')}`;
+}
+
+function viewSearchList() {
+  return `<main class="screen stack">
+    <div class="between"><h1 class="hand">search</h1><a href="#/search/new" class="btn dark" style="height:42px">${I.plus} new search</a></div>
+    ${S.searches.length ? S.searches.map((s) => {
+      const n = S.results.filter((r) => r.search_id === s.id && !r.dismissed).length;
+      return `<a href="#/search/${s.id}" class="card row"><div class="row" style="gap:6px">${(s.photo_paths || []).slice(0, 3).map((p) => `<div class="thumb" style="width:48px;height:56px">${pic(p, '', 'photo')}</div>`).join('')}</div>
+        <div style="flex:1;min-width:0"><div style="font-weight:600">${esc(s.title || 'untitled search')}</div><div class="small muted">${esc(s.regions.join(', '))}${s.keep_watching ? ' · ' + esc(s.check_every) : ''}</div></div><span class="pill">${n}</span></a>`;
+    }).join('') : '<div class="empty">add a few inspiration photos and claude will look for similar pieces in shops, on vinted and depop.</div>'}
+  </main>${nav('search')}`;
+}
+
+function viewSearchNew() {
+  const d = S.draftSearch || (S.draftSearch = { title: '', note: '', regions: ['italy', 'uk'], keep_watching: true, files: [] });
+  return `<main class="screen has-bar stack">
+    <div class="between"><a href="#/search" class="icon-btn" aria-label="back">${I.back}</a><h1 class="hand" style="font-size:26px">new search</h1><span style="width:44px"></span></div>
+    <label class="stack" style="gap:6px"><span class="muted small">what are you looking for?</span><input class="input" data-act="ds" data-k="title" value="${esc(d.title)}" placeholder="e.g. fur-trim coat"></label>
+    <label class="stack" style="gap:6px"><span class="muted small">anything that matters (budget, size, colour, what to focus on)</span><textarea class="input" data-act="ds" data-k="note" placeholder="under €150, size s, brown or black, the trim matters most">${esc(d.note)}</textarea></label>
+    <div class="stack" style="gap:8px"><span class="muted small">inspiration photos</span><div class="row" style="flex-wrap:wrap">${d.files.map((f, i) => `<div class="thumb" style="position:relative"><img src="${f.url}" alt="" class="photo"><button class="heart" style="width:26px;height:26px;top:2px;right:2px" data-act="ds-photo-del" data-i="${i}" aria-label="remove photo">${I.x}</button></div>`).join('')}
+      <label class="thumb" style="cursor:pointer" aria-label="add photos">${I.plus}<input type="file" accept="image/*" multiple hidden data-act="ds-photos"></label></div></div>
+    <div class="stack" style="gap:8px"><span class="muted small">where</span><div class="row">${REGIONS.map((r) => `<button class="chip ${d.regions.includes(r) ? 'on' : ''}" data-act="ds-region" data-v="${r}" aria-pressed="${d.regions.includes(r)}">${r}</button>`).join('')}</div>
+      ${d.regions.includes('us') ? '<span class="small muted">us finds may add shipping and import fees.</span>' : ''}</div>
+    <label class="row card" style="justify-content:space-between"><span>keep looking for new listings (every 3 days)</span><input type="checkbox" data-act="ds-keep" ${d.keep_watching ? 'checked' : ''} style="width:22px;height:22px"></label>
+  </main>
+  <div class="bar"><div class="bar-inner"><button class="btn accent full" data-act="save-search" ${d.title || d.files.length ? '' : 'disabled'}>save search</button></div></div>${nav('search')}`;
+}
+
+function viewSearch(id) {
+  const s = S.searches.find((x) => x.id === id);
+  if (!s) return `<main class="screen"><a href="#/search" class="icon-btn">${I.back}</a><div class="empty">search not found.</div></main>${nav('search')}`;
+  const all = S.results.filter((r) => r.search_id === id && !r.dismissed);
+  const list = all.filter((r) => S.searchFilter === 'all' || r.source === S.searchFilter);
+  return `<main class="screen stack">
+    <div class="between"><a href="#/search" class="icon-btn" aria-label="back">${I.back}</a><button class="icon-btn" data-act="search-del" aria-label="delete search">${I.x}</button></div>
+    <div class="card stack" style="gap:10px">
+      <div><div style="font-weight:600;font-size:18px">${esc(s.title || 'untitled search')}</div>${s.note ? `<div class="small muted">${esc(s.note)}</div>` : ''}</div>
+      ${s.photo_paths?.length ? `<div class="row">${s.photo_paths.map((p) => `<div class="thumb" style="width:52px;height:60px">${pic(p, '', 'photo')}</div>`).join('')}</div>` : ''}
+      <div class="row">${REGIONS.map((r) => `<button class="chip ${s.regions.includes(r) ? 'on' : ''}" data-act="s-region" data-v="${r}" aria-pressed="${s.regions.includes(r)}">${r}</button>`).join('')}</div>
+      <span class="small muted">${s.last_run ? 'last checked ' + new Date(s.last_run).toLocaleDateString('en-GB') : 'not run yet'} — ask claude: "run my ${esc(s.title || 'new')} search".</span>
+    </div>
+    <div class="chips">${['all', ...SOURCES].map((f) => `<button class="chip ${S.searchFilter === f ? 'on' : ''}" data-act="s-filter" data-v="${f}">${f}</button>`).join('')}</div>
+    ${list.length ? `<div class="grid2">${list.map((r) => `<div class="tile"><a href="${esc(r.url)}" target="_blank" rel="noopener" class="pic" style="aspect-ratio:4/5">${r.image_url ? `<img src="${esc(r.image_url)}" alt="" class="photo" referrerpolicy="no-referrer">` : '<span class="muted small">no picture</span>'}</a>
+      <span class="badge">${esc(r.source)} · ${esc(r.region === 'italy' ? 'it' : r.region)}</span>
+      <button class="heart" data-act="r-wish" data-id="${r.id}" aria-label="add to wishlist">${I.heart(false)}</button>
+      <a href="${esc(r.url)}" target="_blank" rel="noopener" class="label">${esc(r.title)}</a><span class="small muted">${r.size ? 'size ' + esc(r.size) + ' · ' : ''}${money(r.price, r.currency)}</span>
+      <button class="small muted" style="border:none;background:none;text-align:left;padding:4px 0;min-height:32px" data-act="r-dismiss" data-id="${r.id}">not for me</button></div>`).join('')}</div>` : '<div class="empty">no finds yet.</div>'}
+  </main>${nav('search')}`;
+}
+
+function miniBoard(c) {
+  return `<div class="mini-board">${(c.layout || []).map((p) => { const it = S.items.find((i) => i.id === p.item_id); if (!it) return ''; return `<img data-path="${esc(it.image_path || it.original_path)}" alt="" style="left:${p.x}%;top:${p.y}%;width:${p.w}%;z-index:${p.z || 1}">`; }).join('')}</div>`;
+}
+function viewCollages() {
+  return `<main class="screen stack">
+    <div class="between"><h1 class="hand">collages</h1><button class="btn dark" style="height:42px" data-act="new-collage">${I.plus} new</button></div>
+    ${S.collages.length ? `<div class="grid2">${S.collages.map((c) => `<a href="#/collage/${c.id}" class="stack" style="gap:6px">${miniBoard(c)}<span>${esc(c.name || 'untitled outfit')}</span></a>`).join('')}</div>` : '<div class="empty">put outfits together from your closet.</div>'}
+  </main>${nav('collages')}`;
+}
+function viewCollage(id) {
+  const c = S.collages.find((x) => x.id === id);
+  if (!c) return `<main class="screen"><a href="#/collages" class="icon-btn">${I.back}</a><div class="empty">collage not found.</div></main>${nav('collages')}`;
+  const sel = S.selPiece;
+  return `<main class="screen has-bar stack">
+    <div class="between"><a href="#/collages" class="icon-btn" aria-label="back">${I.back}</a><input class="hand" style="font-size:22px;border:none;background:transparent;text-align:center;flex:1;min-width:0" value="${esc(c.name)}" placeholder="name this outfit" data-act="c-name" aria-label="outfit name"><button class="icon-btn" data-act="c-del" aria-label="delete collage">${I.x}</button></div>
+    <div class="board" id="board">${(c.layout || []).map((p, i) => { const it = S.items.find((x) => x.id === p.item_id); if (!it) return ''; return `<div class="piece ${sel === i ? 'sel' : ''}" data-i="${i}" style="left:${p.x}%;top:${p.y}%;width:${p.w}%;z-index:${p.z || 1}"><img data-path="${esc(it.image_path || it.original_path)}" alt="${esc(it.name)}"></div>`; }).join('')}</div>
+    ${sel != null && c.layout[sel] ? `<div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn" data-act="p-size" data-v="-6">smaller</button><button class="btn" data-act="p-size" data-v="6">bigger</button><button class="btn" data-act="p-front">to front</button><button class="btn" data-act="p-remove-piece">remove</button></div>` : '<p class="muted small" style="text-align:center;margin:0">drag pieces to arrange them. tap one to resize it.</p>'}
+  </main>
+  <div class="bar"><div class="bar-inner"><button class="btn accent full" data-act="c-add">${I.plus} add from my closet</button></div></div>${nav('collages')}`;
+}
+function sheetPicker() {
+  const list = S.items.filter((i) => i.status !== 'sold' && inCity(i));
+  return `<div class="sheet-bg" data-act="sheet-close"><div class="sheet stack" role="dialog" aria-label="choose pieces" data-stop="1">
+    <div class="between"><h2 class="hand">pick pieces</h2><button class="icon-btn" data-act="sheet-close" aria-label="close">${I.x}</button></div>
+    <div class="seg" role="group" aria-label="city">${['london', 'milan', 'all'].map((c) => `<button class="${S.city === c ? 'on' : ''}" data-act="city" data-v="${c}">${c}</button>`).join('')}</div>
+    <div class="grid3">${list.map((it) => `<button class="tile" style="border:none;background:none;padding:0;text-align:left" data-act="c-pick" data-id="${it.id}"><span class="pic" style="width:100%">${itemPic(it)}</span><span class="label">${esc(it.name || 'untitled')}</span></button>`).join('') || '<div class="empty">no items here.</div>'}</div>
+  </div></div>`;
+}
+
+function viewMore() {
+  const counts = `${S.items.length} items · ${S.wishlist.length} on wishlist · ${S.collages.length} collages`;
+  return `<main class="screen stack">
+    <div class="between"><a href="#/closet" class="icon-btn" aria-label="back">${I.back}</a><h1 class="hand" style="font-size:26px">settings</h1><span style="width:44px"></span></div>
+    <div class="card stack" style="gap:6px"><b>your closet</b><span class="muted small">${counts}</span><span class="muted small">signed in as ${esc(S.user?.email)}</span></div>
+    <div class="card stack"><b>backup</b><span class="muted small">download everything to keep a copy on your phone or computer.</span>
+      <button class="btn full" data-act="export-json">download my data (file)</button>
+      <button class="btn full" data-act="export-photos">download all photos (zip)</button></div>
+    <button class="btn full" data-act="signout">sign out</button>
+  </main>${nav('closet')}`;
+}
+
+// ---------- render ----------
+function render() {
+  const app = $('#app');
+  if (S.loading) { app.innerHTML = `<main class="login"><h1 class="bubble">marti's closet${BUBBLE_TAIL}</h1><p class="muted">opening…</p></main>`; return; }
+  if (!S.user) { app.innerHTML = viewLogin(); return; }
+  const r = route();
+  let html;
+  switch (r.name) {
+    case 'add': html = viewAdd(); break;
+    case 'item': html = viewItem(r.id); break;
+    case 'sell': html = viewSell(); break;
+    case 'wishlist': html = viewWishlist(); break;
+    case 'search': html = r.id === 'new' ? viewSearchNew() : r.id ? viewSearch(r.id) : viewSearchList(); break;
+    case 'collages': html = viewCollages(); break;
+    case 'collage': html = viewCollage(r.id); break;
+    case 'more': html = viewMore(); break;
+    default: html = viewCloset();
+  }
+  if (S.sheet === 'picker') html += sheetPicker();
+  const y = window.scrollY; const keep = render._last === location.hash;
+  app.innerHTML = html;
+  if (keep) window.scrollTo(0, y); else window.scrollTo(0, 0);
+  render._last = location.hash;
+  hydrateImages();
+  if (r.name === 'collage') bindBoard(r.id);
+}
+
+// ---------- actions ----------
+async function addFiles(files) {
+  const list = [...files]; if (!list.length) return;
+  for (const f of list) S.pending.push({ file: f, status: 'waiting…', name: '', section: S.section !== 'all' && S.section !== 'favourites' ? S.section : sections()[0], city: S.city === 'all' ? 'milan' : S.city });
+  if (route().name !== 'add') go('add'); else render();
+  if (S.processing) return;
+  S.processing = true; render();
+  for (const p of S.pending) {
+    if (p.status !== 'waiting…') continue;
+    try {
+      p.status = 'preparing…'; render();
+      const out = await preparePhoto(p.file, (msg) => { const m = msg.match(/(\d+)%/); p.status = msg; p.pct = m ? Number(m[1]) / 100 : null; render(); });
+      Object.assign(p, out, { status: 'ready', pct: null });
+    } catch (e) { console.error(e); p.status = 'ready'; p.note = "couldn't read this photo"; }
+    render();
+  }
+  S.processing = false; render();
+}
+async function savePending() {
+  const ready = S.pending.filter((p) => p.status === 'ready' && (p.original || p.cut));
+  if (!ready.length) return;
+  S.processing = true; render();
+  let saved = 0;
+  for (const p of ready) {
+    try {
+      const id = crypto.randomUUID(); const base = `${uid()}/items/${id}`;
+      const original_path = p.original ? await upload(`${base}/original.jpg`, p.original) : null;
+      const image_path = p.cut ? await upload(`${base}/cutout.${p.cut.type === 'image/webp' ? 'webp' : 'png'}`, p.cut) : null;
+      const row = await must(sb.from('items').insert({ id, name: p.name.trim(), section: p.section, city: p.city, colours: p.colours || [], original_path, image_path }).select().single());
+      S.items.push(row); saved++;
+      S.pending = S.pending.filter((x) => x !== p);
+      if (p.preview) URL.revokeObjectURL(p.preview);
+    } catch (e) { console.error(e); }
+  }
+  S.processing = false;
+  toast(`${saved} item${saved === 1 ? '' : 's'} added`);
+  if (!S.pending.length) go('closet'); else render();
+}
+
+async function addPhotosTo(it, files, kind) {
+  const list = [...files]; if (!list.length) return;
+  toast('uploading…');
+  const paths = [];
+  for (const f of list) {
+    const big = canvasFrom(await loadImage(f), 1600); const blob = await toBlob(big, 'image/jpeg', 0.82);
+    paths.push(await upload(`${uid()}/items/${it.id}/${kind}-${Date.now()}.jpg`, blob));
+  }
+  if (kind === 'label') await saveItem(it, { label_path: paths[0] });
+  else await saveItem(it, { extra_paths: [...(it.extra_paths || []), ...paths] });
+  toast(kind === 'label' ? 'label added — ask claude to read brand, size and fabric from it' : 'photos added');
+  render();
+}
+
+function listingText(it) {
+  const lines = [it.name, '', it.notes || '', '',
+    it.brand && `brand: ${it.brand}`, it.size && `size: ${it.size}`, it.fabric && `fabric: ${it.fabric}`,
+    it.colours?.length && `colour: ${it.colours.join(', ')}`, it.condition && `condition: ${it.condition}`].filter((x) => x !== false && x !== undefined && x !== null);
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+function download(name, blob) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+async function exportJson() {
+  const data = { exported_at: new Date().toISOString(), items: S.items, settings: S.settings, wishlist: S.wishlist, searches: S.searches, search_results: S.results, collages: S.collages };
+  download(`marti-closet-${new Date().toISOString().slice(0, 10)}.json`, new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+}
+async function exportPhotos() {
+  toast('gathering photos… keep this screen open', 8000);
+  const { default: JSZip } = await import(JSZIP_URL);
+  const zip = new JSZip();
+  const paths = S.items.flatMap((i) => [i.image_path, i.original_path, i.label_path, ...(i.extra_paths || [])]).filter(Boolean);
+  let n = 0;
+  for (const p of paths) {
+    const { data, error } = await sb.storage.from(BUCKET).download(p);
+    if (!error && data) { zip.file(p.split('/').slice(1).join('/'), data); n++; }
+  }
+  download(`marti-closet-photos-${new Date().toISOString().slice(0, 10)}.zip`, await zip.generateAsync({ type: 'blob' }));
+  toast(`${n} photos saved`);
+}
+
+const clickActs = {
+  async fav(el) { const it = S.items.find((x) => x.id === el.dataset.id); await saveItem(it, { favourite: !it.favourite }); render(); },
+  city(el) { S.city = el.dataset.v; localStorage.setItem('mc.city', S.city); render(); },
+  section(el) { S.section = el.dataset.v; S.reorder = false; render(); },
+  reorder() { S.reorder = !S.reorder; render(); },
+  async 'sec-up'(el) { const o = sections(); const i = +el.dataset.i; [o[i - 1], o[i]] = [o[i], o[i - 1]]; await saveSettings({ section_order: o }); render(); },
+  async 'sec-down'(el) { const o = sections(); const i = +el.dataset.i; [o[i + 1], o[i]] = [o[i], o[i + 1]]; await saveSettings({ section_order: o }); render(); },
+  async 'sec-del'(el) { await saveSettings({ section_order: sections().filter((s) => s !== el.dataset.v) }); render(); },
+  'p-remove'(el) { S.pending.splice(+el.dataset.i, 1); render(); },
+  'save-pending': savePending,
+  hero(el) { S.showOriginal = el.dataset.v === 'orig' ? route().id : null; render(); },
+  async move(el) { const it = S.items.find((x) => x.id === route().id); await saveItem(it, { city: el.dataset.v }); toast(`moved to ${el.dataset.v}`); render(); },
+  async status(el) { const it = S.items.find((x) => x.id === route().id); await saveItem(it, { status: el.dataset.v }); toast(el.dataset.v === 'to_sell' ? 'added to to sell' : 'back in your closet'); render(); },
+  async 'mark-listed'() {
+    const it = S.items.find((x) => x.id === route().id);
+    const where = prompt('where is it listed? (vinted, depop or both)', 'vinted'); if (where === null) return;
+    const on = ['vinted', 'depop'].filter((w) => where.toLowerCase().includes(w) || where.toLowerCase().includes('both'));
+    await saveItem(it, { status: 'listed', listed_on: on.length ? on : ['vinted'] }); render();
+  },
+  async 'mark-sold'() {
+    const it = S.items.find((x) => x.id === route().id);
+    const p = prompt('what did it sell for? (€)', it.price ?? ''); if (p === null) return;
+    await saveItem(it, { status: 'sold', sold_price: p === '' ? null : Number(String(p).replace(',', '.')) || null }); toast('sold — well done'); render();
+  },
+  async 'delete-item'() {
+    const it = S.items.find((x) => x.id === route().id);
+    if (!confirm(`delete "${it.name || 'this item'}" and its photos? this can't be undone.`)) return;
+    const paths = [it.image_path, it.original_path, it.label_path, ...(it.extra_paths || [])].filter(Boolean);
+    if (paths.length) await sb.storage.from(BUCKET).remove(paths);
+    await must(sb.from('items').delete().eq('id', it.id));
+    S.items = S.items.filter((x) => x.id !== it.id); go('closet');
+  },
+  async 'colour-del'(el) { const it = S.items.find((x) => x.id === route().id); await saveItem(it, { colours: it.colours.filter((c) => c !== el.dataset.v) }); render(); },
+  async 'copy-listing'() { const it = S.items.find((x) => x.id === route().id); try { await navigator.clipboard.writeText(listingText(it)); toast('listing text copied'); } catch { prompt('copy this:', listingText(it)); } },
+  async 'w-del'(el) { if (!confirm('remove from wishlist?')) return; await must(sb.from('wishlist').delete().eq('id', el.dataset.id)); S.wishlist = S.wishlist.filter((w) => w.id !== el.dataset.id); render(); },
+  'ds-region'(el) { const d = S.draftSearch; const r = el.dataset.v; d.regions = d.regions.includes(r) ? d.regions.filter((x) => x !== r) : [...d.regions, r]; render(); },
+  'ds-photo-del'(el) { S.draftSearch.files.splice(+el.dataset.i, 1); render(); },
+  async 'save-search'() {
+    const d = S.draftSearch; const id = crypto.randomUUID(); toast('saving…');
+    const photo_paths = [];
+    for (const f of d.files) { const big = canvasFrom(await loadImage(f.file), 1400); photo_paths.push(await upload(`${uid()}/searches/${id}/${photo_paths.length}.jpg`, await toBlob(big, 'image/jpeg', 0.82))); }
+    const row = await must(sb.from('searches').insert({ id, title: d.title.trim(), note: d.note.trim(), regions: d.regions, keep_watching: d.keep_watching, photo_paths }).select().single());
+    S.searches.unshift(row); S.draftSearch = null; go('search/' + id);
+  },
+  async 's-region'(el) { const s = S.searches.find((x) => x.id === route().id); const r = el.dataset.v; const regions = s.regions.includes(r) ? s.regions.filter((x) => x !== r) : [...s.regions, r]; s.regions = regions; await must(sb.from('searches').update({ regions }).eq('id', s.id)); render(); },
+  's-filter'(el) { S.searchFilter = el.dataset.v; render(); },
+  async 'search-del'() { if (!confirm('delete this search and its finds?')) return; const id = route().id; await must(sb.from('searches').delete().eq('id', id)); S.searches = S.searches.filter((s) => s.id !== id); S.results = S.results.filter((r) => r.search_id !== id); go('search'); },
+  async 'r-dismiss'(el) { const r = S.results.find((x) => x.id === el.dataset.id); r.dismissed = true; await must(sb.from('search_results').update({ dismissed: true }).eq('id', r.id)); render(); },
+  async 'r-wish'(el) { const r = S.results.find((x) => x.id === el.dataset.id); const row = await must(sb.from('wishlist').insert({ url: r.url, name: r.title, shop: `${r.source} · ${r.region}`, current_price: r.price, currency: r.currency || '€' }).select().single()); S.wishlist.unshift(row); toast('added to your wishlist'); },
+  async 'new-collage'() { const row = await must(sb.from('collages').insert({ name: '' }).select().single()); S.collages.unshift(row); S.selPiece = null; go('collage/' + row.id); },
+  'c-add'() { S.sheet = 'picker'; render(); },
+  'sheet-close'(el, ev) { if (ev.target.closest('[data-stop]') && !ev.target.closest('button[data-act="sheet-close"]')) return; S.sheet = null; render(); },
+  async 'c-pick'(el) {
+    const c = S.collages.find((x) => x.id === route().id); const n = c.layout.length;
+    c.layout.push({ item_id: el.dataset.id, x: 10 + (n * 13) % 50, y: 8 + (n * 17) % 55, w: 38, z: n + 1 });
+    S.sheet = null; S.selPiece = c.layout.length - 1; await saveCollage(c); render();
+  },
+  async 'p-size'(el) { const c = S.collages.find((x) => x.id === route().id); const p = c.layout[S.selPiece]; p.w = Math.max(12, Math.min(95, p.w + Number(el.dataset.v))); await saveCollage(c); render(); },
+  async 'p-front'() { const c = S.collages.find((x) => x.id === route().id); const top = Math.max(...c.layout.map((p) => p.z || 1)); c.layout[S.selPiece].z = top + 1; await saveCollage(c); render(); },
+  async 'p-remove-piece'() { const c = S.collages.find((x) => x.id === route().id); c.layout.splice(S.selPiece, 1); S.selPiece = null; await saveCollage(c); render(); },
+  async 'c-del'() { if (!confirm('delete this collage?')) return; const id = route().id; await must(sb.from('collages').delete().eq('id', id)); S.collages = S.collages.filter((c) => c.id !== id); go('collages'); },
+  'export-json': exportJson,
+  'export-photos': exportPhotos,
+  async signout() { await sb.auth.signOut(); },
+  async signup() {
+    const f = $('#login'); const email = f.email.value.trim(); const password = f.password.value;
+    if (!email || password.length < 8) { $('#login-err').textContent = 'enter your email and a password of at least 8 characters, then tap this again.'; return; }
+    const { data, error } = await sb.auth.signUp({ email, password });
+    if (error) { $('#login-err').textContent = error.message; return; }
+    if (!data.session) $('#login-err').textContent = 'check your email and tap the confirmation link, then come back and sign in.';
+  },
+};
+async function saveCollage(c) { c.updated_at = new Date().toISOString(); await must(sb.from('collages').update({ layout: c.layout, name: c.name, updated_at: c.updated_at }).eq('id', c.id)); }
+
+document.addEventListener('click', async (ev) => {
+  const el = ev.target.closest('[data-act]'); if (!el) return;
+  const fn = clickActs[el.dataset.act]; if (!fn) return;
+  if (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA' || el.tagName === 'LABEL') return;
+  ev.preventDefault();
+  try { await fn(el, ev); } catch (e) { console.error(e); }
+});
+
+document.addEventListener('change', async (ev) => {
+  const el = ev.target; const act = el.dataset?.act; if (!act) return;
+  try {
+    if (act === 'pick') { await addFiles(el.files); el.value = ''; }
+    else if (act === 'autocut') { S.autoCut = el.checked; localStorage.setItem('mc.autoCut', el.checked ? 'on' : 'off'); }
+    else if (act === 'p-section') S.pending[+el.dataset.i].section = el.value;
+    else if (act === 'p-city') S.pending[+el.dataset.i].city = el.value;
+    else if (act === 'colour-add' && el.value) { const it = S.items.find((x) => x.id === route().id); if (!it.colours.includes(el.value)) await saveItem(it, { colours: [...it.colours, el.value] }); render(); }
+    else if (act === 'field' && el.tagName === 'SELECT') { const it = S.items.find((x) => x.id === route().id); await saveItem(it, { [el.dataset.k]: el.value }); render(); }
+    else if (act === 'label' || act === 'extras') { const it = S.items.find((x) => x.id === route().id); await addPhotosTo(it, el.files, act === 'label' ? 'label' : 'extra'); el.value = ''; }
+    else if (act === 'ds-photos') { for (const f of el.files) S.draftSearch.files.push({ file: f, url: URL.createObjectURL(f) }); el.value = ''; render(); }
+    else if (act === 'ds-keep') S.draftSearch.keep_watching = el.checked;
+  } catch (e) { console.error(e); }
+});
+
+document.addEventListener('input', (ev) => {
+  const el = ev.target; const act = el.dataset?.act; if (!act) return;
+  if (act === 'p-name') S.pending[+el.dataset.i].name = el.value;
+  else if (act === 'field' && el.tagName !== 'SELECT') {
+    const it = S.items.find((x) => x.id === route().id); const k = el.dataset.k;
+    const v = el.dataset.num ? parseNum(el.value) : el.value;
+    it[k] = v; debounce('item-' + it.id + k, () => saveItem(it, { [k]: v }));
+  } else if (act === 'w-field') {
+    const w = S.wishlist.find((x) => x.id === el.dataset.id); const k = el.dataset.k;
+    const v = el.dataset.num ? parseNum(el.value) : el.value;
+    w[k] = v; debounce('w-' + w.id + k, () => must(sb.from('wishlist').update({ [k]: v }).eq('id', w.id)));
+  } else if (act === 'ds') { S.draftSearch[el.dataset.k] = el.value; const b = $('[data-act="save-search"]'); if (b) b.disabled = !(S.draftSearch.title || S.draftSearch.files.length); }
+  else if (act === 'c-name') { const c = S.collages.find((x) => x.id === route().id); c.name = el.value; debounce('c-' + c.id, () => saveCollage(c)); }
+});
+
+document.addEventListener('submit', async (ev) => {
+  const f = ev.target; ev.preventDefault();
+  try {
+    if (f.id === 'login') {
+      $('#login-err').textContent = '';
+      const { error } = await sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.password.value });
+      if (error) $('#login-err').textContent = error.message.toLowerCase().includes('confirm') ? 'please confirm your email first (check your inbox).' : 'wrong email or password.';
+    } else if (f.id === 'add-section') {
+      const name = f.name.value.trim().toLowerCase(); if (!name) return;
+      if (!sections().includes(name)) await saveSettings({ section_order: [...sections(), name] });
+      render();
+    } else if (f.id === 'add-wish') {
+      const url = f.url.value.trim(); if (!url) return;
+      let shop = ''; try { shop = new URL(url).hostname.replace(/^www\./, ''); } catch { /* not a url */ }
+      const row = await must(sb.from('wishlist').insert({ url, shop }).select().single());
+      S.wishlist.unshift(row); render(); toast('added — give it a name and a good price');
+    }
+  } catch (e) { console.error(e); }
+});
+
+// collage dragging
+function bindBoard(id) {
+  const board = $('#board'); if (!board) return;
+  const c = S.collages.find((x) => x.id === id);
+  let drag = null;
+  board.addEventListener('pointerdown', (e) => {
+    const piece = e.target.closest('.piece');
+    if (!piece) { if (S.selPiece != null) { S.selPiece = null; render(); } return; }
+    const i = +piece.dataset.i; const r = board.getBoundingClientRect(); const p = c.layout[i];
+    drag = { i, piece, sx: e.clientX, sy: e.clientY, ox: p.x, oy: p.y, w: r.width, h: r.height, moved: false };
+    piece.setPointerCapture(e.pointerId);
+  });
+  board.addEventListener('pointermove', (e) => {
+    if (!drag) return; const p = c.layout[drag.i];
+    const dx = ((e.clientX - drag.sx) / drag.w) * 100, dy = ((e.clientY - drag.sy) / drag.h) * 100;
+    if (Math.abs(dx) + Math.abs(dy) > 1) drag.moved = true;
+    p.x = Math.max(-20, Math.min(95, drag.ox + dx)); p.y = Math.max(-20, Math.min(95, drag.oy + dy));
+    drag.piece.style.left = p.x + '%'; drag.piece.style.top = p.y + '%';
+  });
+  const end = async () => {
+    if (!drag) return; const d = drag; drag = null;
+    if (d.moved) await saveCollage(c);
+    if (S.selPiece !== d.i) { S.selPiece = d.i; render(); }
+  };
+  board.addEventListener('pointerup', end); board.addEventListener('pointercancel', end);
+}
+
+// ---------- start ----------
+window.addEventListener('hashchange', () => { S.sheet = null; if (route().name !== 'collage') S.selPiece = null; render(); });
+sb.auth.onAuthStateChange((_e, session) => {
+  // run outside the auth callback: calling supabase inside it can stall
+  setTimeout(async () => {
+    const was = S.user?.id; S.user = session?.user || null;
+    if (S.user && S.user.id !== was) { S.loading = true; render(); try { await loadAll(); } catch (e) { console.error(e); } }
+    S.loading = false; render();
+  }, 0);
+});
+(async () => {
+  const { data } = await sb.auth.getSession();
+  if (!data.session) { S.loading = false; render(); }
+})();
