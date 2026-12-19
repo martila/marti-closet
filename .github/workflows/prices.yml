@@ -1,0 +1,126 @@
+# marti's closet: daily wishlist price check (also keeps the free Supabase project awake).
+# Needs two repository secrets: SUPABASE_SECRET and NTFY_TOPIC.
+name: wishlist price check
+on:
+  schedule:
+    - cron: "23 7 * * *"
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: check prices
+        env:
+          SUPABASE_URL: https://pzaonzjquautnuwvunpw.supabase.co
+          SUPABASE_SECRET: ${{ secrets.SUPABASE_SECRET }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          cat > check.mjs <<'SCRIPT'
+          // Daily wishlist price check for marti's closet.
+          // Reads every wishlist link, finds the price on the page, saves it, and
+          // sends a phone notification (ntfy) when it drops to or below your good price.
+          const URL_ = process.env.SUPABASE_URL;
+          const KEY = process.env.SUPABASE_SECRET;
+          const TOPIC = process.env.NTFY_TOPIC;
+          const H = { apikey: KEY, 'Content-Type': 'application/json' };
+          if (KEY && KEY.startsWith('eyJ')) H.Authorization = `Bearer ${KEY}`;
+
+          const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15';
+          const num = (v) => {
+            if (v === undefined || v === null) return null;
+            let s = String(v).replace(/[^\d.,]/g, '');
+            if (!s) return null;
+            if (/,\d{2}$/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); else s = s.replace(/,/g, '');
+            const n = parseFloat(s); return Number.isFinite(n) && n > 0 ? n : null;
+          };
+          const SYM = { EUR: '€', GBP: '£', USD: '$' };
+
+          export function findPrice(html) {
+            // 1. structured product data (most shops)
+            const blocks = [...html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]);
+            const walk = (o, out) => {
+              if (!o || typeof o !== 'object') return;
+              if (Array.isArray(o)) { o.forEach((x) => walk(x, out)); return; }
+              const offers = o.offers || o.Offers;
+              if (offers) {
+                for (const of of [].concat(offers)) {
+                  const p = num(of.price ?? of.lowPrice ?? of.priceSpecification?.price);
+                  if (p) out.push({ price: p, currency: of.priceCurrency || of.priceSpecification?.priceCurrency, name: o.name });
+                }
+              }
+              for (const k of Object.keys(o)) if (k !== 'offers' && typeof o[k] === 'object') walk(o[k], out);
+            };
+            for (const b of blocks) { try { const out = []; walk(JSON.parse(b.trim()), out); if (out.length) return out.sort((a, b) => a.price - b.price)[0]; } catch { /* bad json */ } }
+            // 2. meta tags
+            const meta = (re) => { const m = html.match(re); return m ? m[1] : null; };
+            const p2 = num(meta(/<meta[^>]+property=["'](?:product|og):price:amount["'][^>]+content=["']([^"']+)/i) || meta(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["'](?:product|og):price:amount/i));
+            if (p2) return { price: p2, currency: meta(/<meta[^>]+property=["'](?:product|og):price:currency["'][^>]+content=["']([^"']+)/i) };
+            // 3. microdata
+            const p3 = num(meta(/itemprop=["']price["'][^>]*content=["']([^"']+)/i) || meta(/content=["']([^"']+)["'][^>]*itemprop=["']price["']/i));
+            if (p3) return { price: p3, currency: meta(/itemprop=["']priceCurrency["'][^>]*content=["']([^"']+)/i) };
+            // 4. shopify-style json
+            const p4 = html.match(/"price"\s*:\s*"?(\d+(?:[.,]\d{1,2})?)"?\s*,\s*"(?:priceCurrency|currency)"\s*:\s*"([A-Z]{3})"/);
+            if (p4) return { price: num(p4[1]), currency: p4[2] };
+            return null;
+          }
+          const imageOf = (html, base) => {
+            const m = html.match(/<meta[^>]+property=["']og:image(?::secure_url)?["'][^>]+content=["']([^"']+)/i) || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+            if (!m) return null; try { return new URL(m[1].replace(/&amp;/g, '&'), base).href; } catch { return null; }
+          };
+          const titleOf = (html) => (html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)/i) || html.match(/<title>([^<]+)/i) || [])[1]?.trim();
+
+          async function db(path, opts = {}) {
+            const r = await fetch(`${URL_}/rest/v1/${path}`, { ...opts, headers: { ...H, ...(opts.headers || {}) } });
+            if (!r.ok) throw new Error(`database ${r.status}: ${await r.text()}`);
+            return r.status === 204 ? null : r.json();
+          }
+          async function notify(title, message, click) {
+            if (!TOPIC) return;
+            await fetch(process.env.NTFY_SERVER || 'https://ntfy.sh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: TOPIC, title, message, click, tags: ['shopping'] }) });
+          }
+
+          async function main() {
+            await db('keepalive?select=id');                       // keeps the free project awake
+            const rows = await db('wishlist?select=*&url=neq.');
+            console.log(`${rows.length} wishlist items`);
+            for (const w of rows) {
+              const today = new Date().toISOString().slice(0, 10);
+              let found = null, html = '';
+              try {
+                const r = await fetch(w.url, { headers: { 'User-Agent': UA, 'Accept-Language': 'en-GB,en;q=0.9,it;q=0.8', Accept: 'text/html' }, redirect: 'follow' });
+                html = await r.text(); if (r.ok) found = findPrice(html);
+              } catch (e) { console.log('could not open', w.url, e.message); }
+              const history = Array.isArray(w.history) ? w.history : [];
+              const patch = { last_checked: new Date().toISOString() };
+              if (!found) {
+                history.push({ date: today, error: "couldn't read the price" });
+                patch.history = history.slice(-60);
+                console.log('no price:', w.url);
+              } else {
+                const price = found.price; const prev = w.current_price != null ? Number(w.current_price) : null;
+                history.push({ date: today, price, where: 'shop' });
+                Object.assign(patch, { current_price: price, history: history.slice(-60) });
+                if (found.currency && SYM[found.currency]) patch.currency = SYM[found.currency];
+                const prices = [...history.filter((h) => h.price).map((h) => h.price), ...(prev ? [prev] : [])];
+                if (w.usual_price == null) patch.usual_price = Math.max(...prices);
+                if (!w.name) { const t = titleOf(html); if (t) patch.name = t.slice(0, 80).toLowerCase(); }
+                if (!w.image_path) { const img = imageOf(html, w.url); if (img) patch.image_path = img; }
+                const cur = patch.currency || w.currency || '€';
+                const name = patch.name || w.name || 'wishlist item';
+                const good = w.good_price != null ? Number(w.good_price) : null;
+                if (good != null && price <= good && (prev == null || prev > good)) {
+                  await notify(`good price: ${name}`, `now ${cur}${price} (your good price is ${cur}${good})`, w.url);
+                } else if (good == null && prev != null && price < prev * 0.9) {
+                  await notify(`price drop: ${name}`, `now ${cur}${price}, was ${cur}${prev}`, w.url);
+                }
+                console.log(name, price);
+              }
+              await db(`wishlist?id=eq.${w.id}`, { method: 'PATCH', body: JSON.stringify(patch), headers: { Prefer: 'return=minimal' } });
+            }
+          }
+          if (process.argv[1] && process.argv[1].endsWith('check.mjs')) main().catch((e) => { console.error(e); process.exit(1); });
+          SCRIPT
+          node check.mjs
