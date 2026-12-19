@@ -13,6 +13,21 @@ const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: tr
 
 // ---------- constants ----------
 const CITIES = ['london', 'milan'];
+// the order sections are tidied into (any of your own extra sections go at the end)
+const SECTION_ORDER_V3 = ['vests', 'tops', 'long sleeves', 'going out tops', 'shirts', 'knits', 'trousers', 'jeans', 'shorts', 'skirts', 'short dresses', 'summer dresses', 'dresses', 'fancy dresses', 'jackets', 'coats', 'sneakers', 'shoes', 'heels', 'sandals', 'bags', 'evening bags', 'accessories', 'lingerie', 'pyjamas', 'swimwear', 'activewear'];
+// listing category for each section (vinted / depop style), kept in step when you move a piece
+const SECTION_CATEGORY = {
+  vests: 'women › tops & t-shirts › vests & tank tops', tops: 'women › tops & t-shirts', 'long sleeves': 'women › tops & t-shirts › long-sleeved tops',
+  'going out tops': 'women › tops & t-shirts › going-out tops', shirts: 'women › tops & t-shirts › shirts & blouses', knits: 'women › jumpers & sweaters',
+  trousers: 'women › trousers & leggings', jeans: 'women › jeans', shorts: 'women › shorts', skirts: 'women › skirts',
+  'short dresses': 'women › dresses › mini dresses', 'summer dresses': 'women › dresses › summer dresses', dresses: 'women › dresses', 'fancy dresses': 'women › dresses › going-out dresses',
+  jackets: 'women › outerwear › jackets', coats: 'women › outerwear › coats', sneakers: 'women › shoes › trainers', shoes: 'women › shoes', heels: 'women › shoes › heels', sandals: 'women › shoes › sandals',
+  bags: 'women › bags', 'evening bags': 'women › bags › clutches', accessories: 'women › accessories', lingerie: 'women › underwear & nightwear › lingerie',
+  pyjamas: 'women › underwear & nightwear › nightwear', swimwear: 'women › swimwear', activewear: 'women › activewear',
+};
+// a category counts as "automatic" (safe to update) if it's empty or came from a section or an import
+const autoCategory = (c) => !c || Object.values(SECTION_CATEGORY).includes(c) || /^women › [a-z &]+$/.test(c);
+function categoryPatch(it, sec) { return SECTION_CATEGORY[sec] && autoCategory(it.category) ? { category: SECTION_CATEGORY[sec] } : {}; }
 const DEFAULT_SECTIONS = ['tops', 'shirts', 'knits', 'trousers', 'jeans', 'shorts', 'skirts', 'short dresses', 'summer dresses', 'dresses', 'fancy dresses', 'jackets', 'coats', 'shoes', 'heels', 'sandals', 'bags', 'evening bags', 'accessories', 'lingerie', 'pyjamas'];
 // sections added in the december update, each placed after the one named
 const NEW_SECTIONS = [['shorts', 'jeans'], ['short dresses', 'skirts'], ['summer dresses', 'short dresses'], ['jackets', 'fancy dresses'], ['heels', 'shoes'], ['sandals', 'heels'], ['evening bags', 'bags'], ['pyjamas', 'lingerie']];
@@ -54,6 +69,8 @@ const REGIONS = ['italy', 'uk', 'us'];
 // ---------- icons ----------
 const I = {
   sun: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></svg>',
+  sunmoon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6a6 6 0 0 0 0 12z" fill="currentColor"/><circle cx="12" cy="12" r="6"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M4.9 19.1l1.4-1.4M2 12h2"/></svg>',
+  palette: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1 .8-1.6 1.8-1.6H17a4 4 0 0 0 4-4C21 6.5 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10" cy="7" r="1.2" fill="currentColor"/><circle cx="14.5" cy="7" r="1.2" fill="currentColor"/></svg>',
   star: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.2 5.6L20 9.3l-4.4 3.9 1.3 5.8L12 16l-4.9 3 1.3-5.8L4 9.3l5.8-.7z"/></svg>',
   moon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
   grid: (n) => `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="currentColor">${[...Array(n * 2)].map((_, k) => { const s = n === 3 ? 4.6 : 3.4, g = (18 - n * s) / (n - 1); return `<rect x="${(k % n) * (s + g)}" y="${Math.floor(k / n) * (s + g) + 4}" width="${s}" height="${s}" rx="1"/>`; }).join('')}</svg>`,
@@ -75,12 +92,30 @@ const I = {
 };
 const BUBBLE_TAIL = '<svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true"><path d="M0 0 C1 7 6 12 16 14 C9 14.5 3 12.5 0 9 Z" fill="currentColor"/></svg>';
 
+// the looks you can pick from (yellow button next to settings)
+const LOOKS = {
+  blue: { name: 'periwinkle & brick', css: 'style.css', cls: '', colours: ['#C9D3E9', '#A3402B', '#FAF4E6', '#141414'], meta: '#C9D3E9' },
+  cornflower: { name: 'cornflower & cream', css: 'style.css', cls: 'th-cornflower', colours: ['#6F90BA', '#FBF7EE', '#E4EBF4', '#4E6E99'], meta: '#6F90BA' },
+  roasted: { name: 'roasted & butter', css: 'style.css', cls: 'th-roasted', colours: ['#F6F3EE', '#4B2E1F', '#F4E6A6', '#6F90BA'], meta: '#F6F3EE' },
+  classic: { name: 'classic navy', css: 'classic.css', cls: '', colours: ['#FFFFFF', '#D6E6F5', '#1F2B4D', '#B3261E'], meta: '#FFFFFF' },
+  white: { name: 'classic, white title', css: 'classic.css', cls: 'title-white', colours: ['#FFFFFF', '#1F2B4D', '#B3261E', '#F4ECDD'], meta: '#FFFFFF' },
+};
+function applyLook(t) {
+  const L = LOOKS[t] || LOOKS.blue; S.theme = LOOKS[t] ? t : 'blue'; localStorage.setItem('mc.theme', S.theme);
+  const l = document.getElementById('theme-css');
+  if (l) { const v = l.getAttribute('href').split('?')[1]; const want = L.css + (v ? '?' + v : ''); if (l.getAttribute('href') !== want) l.href = want; }
+  document.documentElement.className = L.cls;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', L.meta);
+}
+
 // ---------- state ----------
 const S = {
   user: null, loading: true,
   items: [], settings: null, wishlist: [], searches: [], results: [], collages: [],
   city: localStorage.getItem('mc.city') || 'milan',
-  theme: ['classic', 'white'].includes(localStorage.getItem('mc.theme')) ? localStorage.getItem('mc.theme') : 'blue',
+  theme: Object.keys(LOOKS).includes(localStorage.getItem('mc.theme')) ? localStorage.getItem('mc.theme') : 'blue',
+  season: ['summer', 'winter'].includes(localStorage.getItem('mc.season')) ? localStorage.getItem('mc.season') : 'all',
+  folded: new Set(JSON.parse(localStorage.getItem('mc.folded') || '[]')),
   cols: localStorage.getItem('mc.cols') === '4' ? 4 : 3,
   section: 'all', reorder: false, selecting: false, selected: new Set(),
   sellTab: 'to_sell',
@@ -118,6 +153,9 @@ function toast(msg, ms = 2600) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), ms);
 }
+// your own order for pieces (set by dragging); pieces you haven't moved keep their usual order
+function posOf(id, i) { const p = S.settings?.data?.pos?.[id]; return p != null ? p : (i + 1) * 1000; }
+function ordered(list) { return list.map((it, i) => [it, posOf(it.id, i)]).sort((a, b) => a[1] - b[1]).map((x) => x[0]); }
 function route() {
   const h = location.hash.replace(/^#\/?/, '') || 'closet';
   const [name, id, sub] = h.split('/');
@@ -130,6 +168,22 @@ function sections() {
   return order;
 }
 const inCity = (it) => S.city === 'all' || it.city === S.city;
+// seasons: each piece is summer, autumn/winter or all year. a first guess comes from its section and name; you can change it.
+const SEASONS = { all: 'all year', summer: 'summer', winter: 'autumn / winter' };
+function seasonGuess(it) {
+  const n = (it.name || '').toLowerCase();
+  if (['shorts', 'summer dresses', 'sandals', 'swimwear', 'vests'].includes(it.section) || /linen|bikini|swim|sandal|summer|crochet|espadrille|raffia|straw|broderie|halter/.test(n)) return 'summer';
+  if (['knits', 'coats'].includes(it.section) || /wool|cashmere|knit|cardigan|jumper|sweater|boot|coat|scarf|fleece|corduroy|cord |velvet|puffer|shearling|tartan|turtleneck|roll neck|christmas/.test(n)) return 'winter';
+  return 'all';
+}
+const seasonOf = (it) => S.settings?.data?.season?.[it.id] || seasonGuess(it);
+const inSeason = (it) => S.season === 'all' || [S.season, 'all'].includes(seasonOf(it));
+const inView = (it) => inCity(it) && inSeason(it);
+async function setSeason(ids, v) {
+  const season = { ...(S.settings.data?.season || {}) };
+  for (const id of ids) season[id] = v;
+  await saveSettings({ data: { ...(S.settings.data || {}), season } });
+}
 const debouncers = new Map();
 function debounce(key, fn, ms = 600) { clearTimeout(debouncers.get(key)); debouncers.set(key, setTimeout(fn, ms)); }
 
@@ -446,6 +500,32 @@ async function loadAll() {
     if (!o.includes('summer dresses')) o.splice(o.includes('short dresses') ? o.indexOf('short dresses') + 1 : o.includes('dresses') ? o.indexOf('dresses') : o.length, 0, 'summer dresses');
     await saveSettings({ section_order: o, data: { ...(S.settings.data || {}), addedSummer: true } });
   }
+  // one-time: vests / long sleeves / going out tops / sneakers, a tidier order, and listing categories that match
+  if (!S.settings.data?.sections3) {
+    const cur = sections();
+    const o = [...SECTION_ORDER_V3.filter((x) => cur.includes(x) || ['vests', 'long sleeves', 'going out tops', 'sneakers'].includes(x)), ...cur.filter((x) => !SECTION_ORDER_V3.includes(x))];
+    const rules = [
+      [/\b(vest|tank|cami|camisole)\b/, ['tops'], 'vests'],
+      [/long[ -]?sleeve/, ['tops'], 'long sleeves'],
+      [/corset|bustier|sequin|going[ -]out/, ['tops'], 'going out tops'],
+      [/sneaker|trainer|runner|samba|gazelle/, ['shoes'], 'sneakers'],
+    ];
+    const moves = {};
+    for (const it of S.items) {
+      const n = (it.name || '').toLowerCase();
+      const r = rules.find(([re, from]) => re.test(n) && from.includes(it.section));
+      if (r) (moves[r[2]] ||= []).push(it);
+    }
+    for (const [sec, list] of Object.entries(moves)) {
+      try { await must(sb.from('items').update({ section: sec }).in('id', list.map((x) => x.id))); for (const it of list) it.section = sec; } catch (e) { console.error(e); }
+    }
+    const bySec = {};
+    for (const it of S.items) if (SECTION_CATEGORY[it.section] && autoCategory(it.category) && it.category !== SECTION_CATEGORY[it.section]) (bySec[it.section] ||= []).push(it);
+    for (const [sec, list] of Object.entries(bySec)) {
+      try { await must(sb.from('items').update({ category: SECTION_CATEGORY[sec] }).in('id', list.map((x) => x.id))); for (const it of list) it.category = SECTION_CATEGORY[sec]; } catch (e) { console.error(e); }
+    }
+    await saveSettings({ section_order: o, data: { ...(S.settings.data || {}), sections3: true } });
+  }
   // one-time: trim imported notes down to the description and the original price
   if (!S.settings.data?.cleanNotes1) {
     const tidy = (n) => n
@@ -480,6 +560,7 @@ async function loadAll() {
   }
 }
 async function saveItem(it, patch) {
+  if (patch.section && patch.section !== it.section) patch = { ...categoryPatch(it, patch.section), ...patch };
   Object.assign(it, patch, { updated_at: new Date().toISOString() });
   await must(sb.from('items').update({ ...patch, updated_at: it.updated_at }).eq('id', it.id));
 }
@@ -520,7 +601,7 @@ function tile(it) {
 }
 
 function viewCloset() {
-  const closet = S.items.filter((i) => !['sold', 'listed', 'to_sell'].includes(i.status) && inCity(i));
+  const closet = S.items.filter((i) => !['sold', 'listed', 'to_sell'].includes(i.status) && inView(i));
   const secs = sections();
   const chips = ['all', 'favourites', ...secs].map((s) => `<button class="chip ${S.section === s ? 'on' : ''}" data-act="section" data-v="${esc(s)}" ${s === 'favourites' ? `aria-label="favourites" style="padding:0 12px;display:flex;align-items:center"` : ''}>${s === 'favourites' ? I.heart(S.section === s) : esc(s)}</button>`).join('');
   let body = '';
@@ -537,21 +618,25 @@ function viewCloset() {
       <form id="add-section" class="row" style="padding:8px 0"><input class="input" name="name" placeholder="new section, e.g. swimwear" style="height:42px"><button class="btn" type="submit" style="height:42px">add</button></form></div>`;
   } else if (S.section === 'all') {
     body = secs.map((s) => {
-      const list = closet.filter((x) => x.section === s); if (!list.length) return '';
-      return `<section style="margin-bottom:22px"><div class="section-head"><h2 style="margin:0;font-size:17px;font-weight:600;color:var(--sechead);text-transform:lowercase">${esc(s)}</h2><span class="muted">${list.length}</span></div><div class="grid${S.cols}">${list.map((i) => tile(i)).join('')}</div></section>`;
+      const list = ordered(closet.filter((x) => x.section === s)); if (!list.length) return '';
+      const shut = S.folded.has(s);
+      return `<section style="margin-bottom:${shut ? 10 : 22}px"><button class="section-head fold" data-act="fold" data-v="${esc(s)}" data-sec="${esc(s)}" aria-expanded="${!shut}"><h2 style="margin:0;font-size:17px;font-weight:600;color:var(--sechead);text-transform:lowercase">${esc(s)}</h2><span class="muted">${list.length}</span><span class="fold-arrow" style="margin-left:auto;color:var(--sechead);transform:rotate(${shut ? -90 : 0}deg)">${I.down}</span></button>${shut ? '' : `<div class="grid${S.cols}" data-sec="${esc(s)}">${list.map((i) => tile(i)).join('')}</div>`}</section>`;
     }).join('') || `<div class="empty">nothing in ${esc(S.city)} yet.</div>`;
   } else {
-    const list = closet.filter((x) => (S.section === 'favourites' ? x.favourite : x.section === S.section));
+    const list = ordered(closet.filter((x) => (S.section === 'favourites' ? x.favourite : x.section === S.section)));
     body = list.length ? `<div class="grid${S.cols}">${list.map((i) => tile(i)).join('')}</div>` : `<div class="empty">nothing here yet.</div>`;
   }
   return `<main class="screen stack">
+    <div class="hero-top stack">
     <div class="between">
-      <div class="stack" style="gap:4px"><h1 class="bubble">marti's closet${BUBBLE_TAIL}</h1><span class="muted">${closet.length} items</span></div>
+      <div class="stack" style="gap:4px"><h1 class="bubble">marti's closet${BUBBLE_TAIL}</h1><span class="muted">${closet.length} items${S.season !== 'all' ? ` · ${SEASONS[S.season]}` : ''}</span></div>
       <div class="row" style="gap:6px">
-        <button class="round-btn light" data-act="theme" aria-label="switch look" style="border:1px solid var(--line2)">${{ blue: I.sun, classic: I.moon, white: I.star }[S.theme] || I.sun}</button>
+        <a href="#/looks" class="round-btn looks-btn" aria-label="choose a look">${I.palette}</a>
+        <button class="round-btn light season-btn" data-act="season" aria-label="season: ${SEASONS[S.season]}, tap to change" style="border:1px solid var(--line2)">${{ summer: I.sun, winter: I.moon, all: I.sunmoon }[S.season]}</button>
         <a href="#/more" class="round-btn light" aria-label="settings, import and backup" style="border:1px solid var(--line2)">${I.gear}</a>
         <button class="round-btn" aria-label="add items" data-act="add-sheet">${I.plus}</button>
       </div>
+    </div>
     </div>
     <div class="seg" role="group" aria-label="city">${['london', 'milan', 'all'].map((c) => `<button class="${S.city === c ? 'on' : ''}" data-act="city" data-v="${c}" aria-pressed="${S.city === c}">${c}</button>`).join('')}</div>
     <div class="chips">${chips}</div>
@@ -564,6 +649,7 @@ function viewCloset() {
   </main>
   ${S.selecting && S.selected.size ? `<div class="bar"><div class="bar-inner" style="flex-wrap:wrap">
     <button class="btn accent" style="flex:1 1 100%" data-act="move-sheet">move to a section</button>
+    <button class="btn" style="flex:1" data-act="season-sheet">season</button>
     <button class="btn" style="flex:1" data-act="bulk-city" data-v="london">to london</button>
     <button class="btn" style="flex:1" data-act="bulk-city" data-v="milan">to milan</button>
     <button class="btn" style="flex:none;color:#B3261E" data-act="bulk-delete" aria-label="delete selected">${I.x} delete</button>
@@ -640,6 +726,7 @@ function viewItem(id) {
     <div class="row" style="flex-wrap:wrap">${(it.colours || []).map((c) => `<button class="chip" data-act="colour-del" data-v="${esc(c)}" aria-label="remove colour ${esc(c)}" style="display:flex;align-items:center;gap:6px"><span class="swatch" style="background:${COLOURS[c] || '#ccc'}"></span>${esc(c)} ×</button>`).join('')}
       <select class="chip" data-act="colour-add" aria-label="add a colour"><option value="">+ colour</option>${Object.keys(COLOURS).map((c) => `<option>${c}</option>`).join('')}</select></div>
     <div class="between card" style="padding:6px 6px 6px 14px"><span class="row" style="gap:8px">${I.pin} in ${esc(it.city)}</span><button class="btn" style="height:38px;font-size:14px" data-act="move" data-v="${other}">move to ${other}</button></div>
+    <div class="between card" style="padding:6px 6px 6px 14px;flex-wrap:wrap;gap:6px"><span class="row" style="gap:8px">${{ summer: I.sun, winter: I.moon, all: I.sunmoon }[seasonOf(it)]} ${SEASONS[seasonOf(it)]}</span><div class="row" style="gap:6px">${Object.entries(SEASONS).map(([k, v]) => `<button class="chip ${seasonOf(it) === k ? 'on' : ''}" style="height:34px;font-size:14px" data-act="set-season" data-v="${k}">${k === 'winter' ? 'autumn/winter' : v}</button>`).join('')}</div></div>
     ${it.status !== 'closet' ? `<div class="row"><span class="pill accent">${{ to_sell: 'ready to list', listed: 'listed' + (it.listed_on?.length ? ' on ' + it.listed_on.join(' & ') : ''), sold: 'sold' + (it.sold_price ? ' for ' + money(it.sold_price) : '') }[it.status]}</span></div>` : ''}
     <section class="card stack" style="gap:2px">
       <div class="between" style="padding-bottom:4px"><h2 class="hand" style="font-size:17px">listing details</h2><span class="small" style="font-weight:600;color:var(--accent)">${done} of ${total} ready</span></div>
@@ -791,6 +878,13 @@ function viewCollage(id) {
 function linkBox() {
   return `<div class="row"><input class="input" id="link-in" type="url" inputmode="url" placeholder="paste a link from a shop, vinted, depop…" style="height:46px" aria-label="link"><button class="btn dark" type="button" style="height:46px" data-act="add-link">add</button></div>`;
 }
+function sheetSeason() {
+  const n = S.selected.size;
+  return `<div class="sheet-bg" data-act="sheet-close"><div class="sheet stack" role="dialog" aria-label="season" data-stop="1">
+    <div class="between"><h2 class="hand">${n} piece${n === 1 ? '' : 's'} are for…</h2><button class="icon-btn" data-act="sheet-close" aria-label="close">${I.x}</button></div>
+    ${Object.entries(SEASONS).map(([k, v]) => `<button class="btn full" data-act="bulk-season" data-v="${k}">${{ summer: I.sun, winter: I.moon, all: I.sunmoon }[k]} ${v}</button>`).join('')}
+  </div></div>`;
+}
 function sheetAdd() {
   return `<div class="sheet-bg" data-act="sheet-close"><div class="sheet stack" role="dialog" aria-label="add items" data-stop="1">
     <div class="between"><h2 class="hand">add to your closet</h2><button class="icon-btn" data-act="sheet-close" aria-label="close">${I.x}</button></div>
@@ -818,6 +912,18 @@ function sheetPicker() {
     <div class="seg" role="group" aria-label="city">${['london', 'milan', 'all'].map((c) => `<button class="${S.city === c ? 'on' : ''}" data-act="city" data-v="${c}">${c}</button>`).join('')}</div>
     <div class="grid3">${list.map((it) => `<button class="tile" style="border:none;background:none;padding:0;text-align:left" data-act="c-pick" data-id="${it.id}"><span class="pic" style="width:100%">${itemThumb(it)}</span><span class="label">${esc(it.name || 'untitled')}</span></button>`).join('') || '<div class="empty">no items here.</div>'}</div>
   </div></div>`;
+}
+
+function viewLooks() {
+  const row = ([k, L]) => `<button class="card look-row ${S.theme === k ? 'on' : ''}" data-act="pick-look" data-v="${k}" aria-pressed="${S.theme === k}">
+      <span class="look-dots">${L.colours.map((c) => `<span style="background:${c}"></span>`).join('')}</span>
+      <span class="look-name">${esc(L.name)}</span>
+      <span class="look-tick">${S.theme === k ? '✓' : ''}</span></button>`;
+  return `<main class="screen stack">
+    <div class="between"><a href="#/closet" class="icon-btn" aria-label="back">${I.back}</a><h1 class="hand" style="font-size:26px">looks</h1><span style="width:44px"></span></div>
+    <p class="muted small" style="margin:0">tap one to use it. you can switch back any time.</p>
+    ${Object.entries(LOOKS).map(row).join('')}
+  </main>${nav('closet')}`;
 }
 
 function viewMore() {
@@ -852,11 +958,13 @@ function render() {
     case 'collages': html = viewCollages(); break;
     case 'collage': html = viewCollage(r.id); break;
     case 'more': html = viewMore(); break;
+    case 'looks': html = viewLooks(); break;
     default: html = viewCloset();
   }
   if (S.sheet === 'picker') html += sheetPicker();
   if (S.sheet === 'move') html += sheetMove();
   if (S.sheet === 'add') html += sheetAdd();
+  if (S.sheet === 'season') html += sheetSeason();
   const y = window.scrollY; const keep = render._last === location.hash;
   app.innerHTML = html;
   if (keep) window.scrollTo(0, y); else window.scrollTo(0, 0);
@@ -1079,20 +1187,19 @@ async function exportPhotos() {
 const clickActs = {
   async fav(el) { const it = S.items.find((x) => x.id === el.dataset.id); await saveItem(it, { favourite: !it.favourite }); render(); },
   city(el) { S.city = el.dataset.v; localStorage.setItem('mc.city', S.city); render(); },
-  theme() {
-    S.theme = { blue: 'classic', classic: 'white', white: 'blue' }[S.theme] || 'blue'; localStorage.setItem('mc.theme', S.theme);
-    const l = document.getElementById('theme-css'); if (l) { const v = l.getAttribute('href').split('?')[1]; l.href = (S.theme === 'blue' ? 'style.css' : 'classic.css') + (v ? '?' + v : ''); }
-    document.documentElement.classList.toggle('title-white', S.theme === 'white');
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', S.theme === 'blue' ? '#C9D3E9' : '#FFFFFF');
-    render();
-  },
+  async 'pick-look'(el) { applyLook(el.dataset.v); render(); toast(`${LOOKS[S.theme].name} look on`); },
+  season() { S.season = { all: 'summer', summer: 'winter', winter: 'all' }[S.season]; localStorage.setItem('mc.season', S.season); toast(S.season === 'all' ? 'showing everything' : `${SEASONS[S.season]} closet`); render(); },
+  async 'set-season'(el) { const it = S.items.find((x) => x.id === route().id); if (!it) return; await setSeason([it.id], el.dataset.v); render(); },
+  'season-sheet'() { S.sheet = 'season'; render(); },
+  async 'bulk-season'(el) { const ids = [...S.selected]; await setSeason(ids, el.dataset.v); S.sheet = null; toast(`${ids.length} piece${ids.length === 1 ? '' : 's'} set to ${SEASONS[el.dataset.v]}`); S.selected = new Set(); S.selecting = false; render(); },
+  fold(el) { const s = el.dataset.v; S.folded.has(s) ? S.folded.delete(s) : S.folded.add(s); localStorage.setItem('mc.folded', JSON.stringify([...S.folded])); render(); },
   cols(el) { S.cols = +el.dataset.v; localStorage.setItem('mc.cols', S.cols); render(); },
   section(el) { S.section = el.dataset.v; S.reorder = false; render(); },
   reorder() { S.reorder = !S.reorder; S.selecting = false; render(); },
   selecting() { S.selecting = !S.selecting; S.selected = new Set(); render(); },
   'pick-item'(el) { const id = el.dataset.id; S.selected.has(id) ? S.selected.delete(id) : S.selected.add(id); render(); },
   'select-all'() {
-    const visible = S.items.filter((i) => !['sold', 'listed', 'to_sell'].includes(i.status) && inCity(i) && (S.section === 'all' || (S.section === 'favourites' ? i.favourite : i.section === S.section)));
+    const visible = S.items.filter((i) => !['sold', 'listed', 'to_sell'].includes(i.status) && inView(i) && (S.section === 'all' || (S.section === 'favourites' ? i.favourite : i.section === S.section)));
     const all = visible.every((i) => S.selected.has(i.id));
     S.selected = all ? new Set() : new Set(visible.map((i) => i.id)); render();
   },
@@ -1219,6 +1326,10 @@ async function bulkUpdate(patch, msg) {
   const updated_at = new Date().toISOString();
   await must(sb.from('items').update({ ...patch, updated_at }).in('id', ids));
   for (const it of S.items) if (S.selected.has(it.id)) Object.assign(it, patch, { updated_at });
+  if (patch.section && SECTION_CATEGORY[patch.section]) {
+    const fix = S.items.filter((it) => ids.includes(it.id) && autoCategory(it.category) && it.category !== SECTION_CATEGORY[patch.section]);
+    if (fix.length) { await must(sb.from('items').update({ category: SECTION_CATEGORY[patch.section] }).in('id', fix.map((x) => x.id))); for (const it of fix) it.category = SECTION_CATEGORY[patch.section]; }
+  }
   toast(`${ids.length} item${ids.length === 1 ? '' : 's'} ${msg}`);
   S.selected = new Set(); S.selecting = false; render();
 }
@@ -1340,7 +1451,7 @@ function dragStart(tile, x, y) {
   document.body.appendChild(g); DRAG.ghost = g;
   const cur = S.items.find((i) => i.id === id);
   const p = document.createElement('div'); p.className = 'drop-panel';
-  p.innerHTML = `<div class="drop-inner"><div class="muted small" style="width:100%">drop ${DRAG.ids.length > 1 ? `${DRAG.ids.length} pieces` : 'it'} on a section</div>${sections().map((s) => `<div class="drop" data-drop-sec="${esc(s)}" ${DRAG.ids.length === 1 && cur?.section === s ? 'data-here="1"' : ''}>${esc(s)}</div>`).join('')}
+  p.innerHTML = `<div class="drop-inner"><div class="drop-hint small" style="width:100%">drop on a piece to put it there · bring it down here for sections ↓</div>${sections().map((s) => `<div class="drop" data-drop-sec="${esc(s)}" ${DRAG.ids.length === 1 && cur?.section === s ? 'data-here="1"' : ''}>${esc(s)}</div>`).join('')}
     <div class="drop city" data-drop-city="london">${I.pin} london</div><div class="drop city" data-drop-city="milan">${I.pin} milan</div></div>`;
   document.body.appendChild(p); DRAG.panel = p;
   document.body.classList.add('dragging');
@@ -1349,15 +1460,39 @@ function dragStart(tile, x, y) {
 function dragMove(x, y) {
   if (!DRAG.ghost) return;
   DRAG.ghost.style.transform = `translate(${x - 70}px, ${y - 100}px)`;
-  const t = document.elementFromPoint(x, y)?.closest('.drop');
+  const hit = document.elementFromPoint(x, y);
+  let t = hit?.closest('.drop') || hit?.closest('main .section-head[data-sec]');
+  if (!t) { const tl = hit?.closest('main .tile[data-id]'); if (tl && !DRAG.ids.includes(tl.dataset.id)) t = tl; }
   if (DRAG.over !== t) { DRAG.over?.classList.remove('hot'); t?.classList.add('hot'); DRAG.over = t; }
+  // the section panel stays a slim bar until your finger reaches it
+  if (DRAG.panel) { const open = y > innerHeight - 70 || (DRAG.panel.classList.contains('open') && y > DRAG.panel.getBoundingClientRect().top - 10); DRAG.panel.classList.toggle('open', open); }
+  // scroll the page when you hold a piece near the top, or just above the bar
+  const pTop = DRAG.panel ? DRAG.panel.getBoundingClientRect().top : innerHeight;
+  DRAG.scroll = y < 90 ? -14 : (!DRAG.panel?.classList.contains('open') && y > pTop - 90 && y < pTop) ? 14 : 0;
+  if (DRAG.scroll && !DRAG.scrolling) { DRAG.scrolling = setInterval(() => { if (!DRAG.on || !DRAG.scroll) { clearInterval(DRAG.scrolling); DRAG.scrolling = null; return; } window.scrollBy(0, DRAG.scroll); }, 30); }
+}
+async function placeBefore(ids, targetId) {
+  const target = S.items.find((x) => x.id === targetId); if (!target) return;
+  const sec = target.section;
+  const list = ordered(S.items.filter((x) => x.section === sec && !ids.includes(x.id)));
+  const at = list.findIndex((x) => x.id === targetId);
+  const pos = { ...(S.settings.data?.pos || {}) };
+  list.forEach((x, i) => { if (pos[x.id] == null) pos[x.id] = posOf(x.id, i); });
+  const before = at > 0 ? pos[list[at - 1].id] : pos[targetId] - 1000;
+  const step = (pos[targetId] - before) / (ids.length + 1);
+  ids.forEach((id, k) => { pos[id] = before + step * (k + 1); });
+  const moving = S.items.filter((x) => ids.includes(x.id) && x.section !== sec);
+  await saveSettings({ data: { ...(S.settings.data || {}), pos } });
+  if (moving.length) await moveTo(sec, moving.map((x) => x.id)); else { toast('moved'); render(); }
 }
 async function dragEnd() {
   const t = DRAG.over, ids = DRAG.ids;
   DRAG.ghost?.remove(); DRAG.panel?.remove(); document.body.classList.remove('dragging');
   Object.assign(DRAG, { on: false, ghost: null, panel: null, over: null, ids: [], justDropped: Date.now() });
   if (!t) return;
-  if (t.dataset.dropSec) await moveTo(t.dataset.dropSec, ids);
+  if (t.classList.contains('tile')) await placeBefore(ids, t.dataset.id);
+  else if (t.dataset.sec) await moveTo(t.dataset.sec, ids);
+  else if (t.dataset.dropSec) await moveTo(t.dataset.dropSec, ids);
   else if (t.dataset.dropCity) { S.selected = new Set(ids); await bulkUpdate({ city: t.dataset.dropCity }, `moved to ${t.dataset.dropCity}`); }
 }
 document.addEventListener('pointerdown', (e) => {

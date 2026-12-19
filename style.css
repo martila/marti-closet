@@ -149,3 +149,103 @@ input.hand{font-size:28px!important}
 .seg button.on{background:#141414;color:var(--cream)}
 .bubble{font-weight:700;letter-spacing:-0.01em}
 .bubble{font-family:'Outfit','Nunito',sans-serif;font-weight:600;letter-spacing:-0.01em}
+/* ---------- look A: cornflower top, cream page ---------- */
+html.th-cornflower{--bg:#FBF7EE;--cream:#FBF7EE}
+html.th-cornflower body{background:#FBF7EE}
+html.th-cornflower .hero-top{background:#6F90BA;margin:calc(-20px - var(--safe-t)) -20px 4px;padding:calc(22px + var(--safe-t)) 20px 22px;border-radius:0 0 44px 44px}
+html.th-cornflower .hero-top .muted{color:#E8EEF6}
+html.th-cornflower .bubble{background:#FBF7EE;color:#4E6E99}
+html.th-cornflower .bubble svg{color:#FBF7EE}
+html.th-cornflower .round-btn{background:#FBF7EE;color:#4E6E99}
+html.th-cornflower .round-btn.light{background:rgba(251,247,238,.22)!important;color:#FBF7EE}
+html.th-cornflower .seg{background:rgba(251,247,238,.2)}
+html.th-cornflower .seg button{color:#F3F6FB}
+html.th-cornflower .seg button.on{background:#FBF7EE;color:#4E6E99}
+html.th-cornflower .chip{background:rgba(251,247,238,.2);color:#FBF7EE}
+html.th-cornflower .chip.on{background:#FBF7EE;color:#4E6E99}
+html.th-cornflower .section-head{border-bottom-color:#6F90BA}
+html.th-cornflower .section-head h2,html.th-cornflower .section-head .muted{color:#4E6E99!important}
+html.th-cornflower .tlinks button{color:#8197B8}
+html.th-cornflower .tlinks button.on{color:#3E5A82}
+html.th-cornflower .tlinks button+button{border-left-color:#C9D5E6}
+html.th-cornflower .nav{left:0;right:0;bottom:0;max-width:none;margin:0;border-radius:26px 26px 0 0;background:#6F90BA;padding:10px 10px calc(14px + var(--safe-b));box-shadow:none}
+html.th-cornflower .nav a{color:#FBF7EE;opacity:.75}
+html.th-cornflower .nav a.on{background:#FBF7EE;color:#4E6E99;opacity:1}
+html.th-cornflower .card,html.th-cornflower .btn{background:#fff}
+html.th-cornflower .btn.accent{background:#6F90BA;color:#FBF7EE}
+html.th-cornflower .bar{background:rgba(251,247,238,.97);bottom:calc(76px + var(--safe-b))}
+
+/* ---------- look B: old lace, freshly roasted, butter, oyster bay ---------- */
+html.th-roasted{--bg:#F6F3EE;--cream:#F6F3EE;--ink:#4B2E1F}
+html.th-roasted body{background:#F6F3EE;color:#4B2E1F}
+html.th-roasted .muted{color:#7A5F50}
+html.th-roasted .bubble{background:#4B2E1F;color:#F4E6A6}
+html.th-roasted .bubble svg{color:#4B2E1F}
+html.th-roasted .round-btn{background:#4B2E1F;color:#F4E6A6}
+html.th-roasted .round-btn.light{background:#DCECEF!important;color:#4B2E1F}
+html.th-roasted .seg{background:#4B2E1F}
+html.th-roasted .seg button{color:#D9C9BE}
+html.th-roasted .seg button.on{background:#F4E6A6;color:#4B2E1F}
+html.th-roasted .chip{background:#DCECEF;color:#4B2E1F}
+html.th-roasted .chip.on{background:#4B2E1F;color:#F6F3EE}
+html.th-roasted .section-head{border-bottom-color:#4B2E1F}
+html.th-roasted .section-head h2,html.th-roasted .section-head .muted{color:#4B2E1F!important}
+html.th-roasted .tlinks button{color:#9A8273}
+html.th-roasted .tlinks button.on{color:#4B2E1F}
+html.th-roasted .tlinks button+button{border-left-color:#4B2E1F}
+html.th-roasted .nav{background:#4B2E1F;box-shadow:0 8px 24px rgba(75,46,31,.25)}
+html.th-roasted .nav a{color:#F6F3EE;opacity:.6}
+html.th-roasted .nav a.on{background:#F4E6A6;color:#4B2E1F;opacity:1}
+html.th-roasted .card,html.th-roasted .btn{background:#FFFDF9}
+html.th-roasted .btn.accent{background:#F4E6A6;color:#4B2E1F}
+html.th-roasted .btn.dark{background:#4B2E1F;color:#F6F3EE}
+html.th-roasted .bar{background:rgba(246,243,238,.97)}
+/* look A v2: blue only behind the title, no bubble */
+html.th-cornflower .hero-top{padding:calc(26px + var(--safe-t)) 22px 26px;border-radius:0 0 36px 36px;margin-bottom:6px}
+html.th-cornflower .bubble{background:none;padding:0;color:#FBF7EE;font-size:30px;font-weight:600;letter-spacing:-0.02em}
+html.th-cornflower .bubble svg{display:none}
+html.th-cornflower .seg{background:#E4EBF4}
+html.th-cornflower .seg button{color:#5B7397}
+html.th-cornflower .seg button.on{background:#6F90BA;color:#FBF7EE}
+html.th-cornflower .chip{background:#E4EBF4;color:#4E6E99}
+html.th-cornflower .chip.on{background:#6F90BA;color:#FBF7EE}
+/* look B v2: cornflower instead of oyster bay, outfit everywhere */
+html.th-roasted body,html.th-roasted button,html.th-roasted input,html.th-roasted select,html.th-roasted textarea{font-family:'Outfit','Inter',sans-serif}
+html.th-roasted .bubble,html.th-roasted .hand{font-family:'Outfit',sans-serif;font-weight:600;letter-spacing:-0.015em}
+html.th-roasted .chip{background:#6F90BA;color:#F6F3EE}
+html.th-roasted .chip.on{background:#4B2E1F;color:#F4E6A6}
+html.th-roasted .round-btn.light{background:#6F90BA!important;color:#F6F3EE}
+html.th-roasted .section-head h2{font-weight:600!important}
+/* looks button + looks page */
+.round-btn.looks-btn{background:#F4E6A6!important;color:#4B2E1F!important;border:none!important}
+.look-row{display:flex;align-items:center;gap:14px;width:100%;text-align:left;cursor:pointer;min-height:64px;font-size:16px;font-weight:500;color:inherit}
+.look-row.on{outline:2px solid currentColor;outline-offset:-2px}
+.look-dots{display:flex}
+.look-dots span{width:26px;height:26px;border-radius:13px;border:1.5px solid rgba(0,0,0,.12);margin-left:-8px}
+.look-dots span:first-child{margin-left:0}
+.look-name{flex:1}
+.look-tick{font-weight:700;width:20px}
+/* look A: outfit everywhere */
+html.th-cornflower body,html.th-cornflower button,html.th-cornflower input,html.th-cornflower select,html.th-cornflower textarea{font-family:'Outfit','Inter',sans-serif}
+html.th-cornflower .bubble,html.th-cornflower .hand{font-family:'Outfit',sans-serif;font-weight:600;letter-spacing:-0.015em}
+html.th-cornflower .section-head h2{font-weight:600!important}
+html.th-cornflower .hand{color:#4E6E99}
+html.th-roasted .hand{color:#4B2E1F}
+/* folding sections + dragging onto pieces */
+button.section-head{width:100%;background:none;border-top:0;border-left:0;border-right:0;padding:0 0 4px;margin:0 0 10px;text-align:left;cursor:pointer;font:inherit;color:inherit}
+.section-head{border-bottom-style:solid}
+.fold-arrow{display:flex;transition:transform .15s}
+main .tile.hot{outline:2.5px dashed var(--accent,#34465F);outline-offset:2px;border-radius:12px}
+main .section-head.hot{background:rgba(0,0,0,.06);border-radius:8px}
+.drop-panel{max-height:42vh;padding-top:10px}
+.drop{height:34px;font-size:14px;padding:0 12px}
+/* drop panel: slim until you reach it */
+.drop-panel{max-height:56px;overflow:hidden;transition:max-height .18s ease}
+.drop-panel.open{max-height:60vh}
+.drop-hint{color:var(--muted,#5B6170);padding:6px 0 10px;text-align:center}
+/* header: room for four round buttons */
+main.screen > .hero-top .round-btn,main.screen > .between .round-btn{width:40px;height:40px}
+.hero-top .row,.screen > .between .row{gap:5px!important}
+.bubble{white-space:nowrap;font-size:21px;padding-left:16px;padding-right:16px}
+main.screen > .hero-top .round-btn,main.screen > .between .round-btn{width:38px;height:38px}
+html.th-cornflower .bubble{font-size:26px;padding:0}
