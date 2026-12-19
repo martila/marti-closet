@@ -14,11 +14,11 @@ const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: tr
 // ---------- constants ----------
 const CITIES = ['london', 'milan'];
 // the order sections are tidied into (any of your own extra sections go at the end)
-const SECTION_ORDER_V3 = ['vests', 'tops', 'long sleeves', 'going out tops', 'shirts', 'knits', 'trousers', 'jeans', 'shorts', 'skirts', 'short dresses', 'summer dresses', 'dresses', 'fancy dresses', 'jackets', 'coats', 'sneakers', 'shoes', 'heels', 'sandals', 'bags', 'evening bags', 'accessories', 'lingerie', 'pyjamas', 'swimwear', 'activewear'];
+const SECTION_ORDER_V3 = ['vests', 'tops', 'long sleeves', 'going out tops', 'shirts', 'jumpers', 'knits', 'trousers', 'jeans', 'shorts', 'skirts', 'short dresses', 'summer dresses', 'dresses', 'fancy dresses', 'jackets', 'coats', 'sneakers', 'shoes', 'heels', 'sandals', 'bags', 'evening bags', 'accessories', 'lingerie', 'pyjamas', 'swimwear', 'activewear'];
 // listing category for each section (vinted / depop style), kept in step when you move a piece
 const SECTION_CATEGORY = {
   vests: 'women › tops & t-shirts › vests & tank tops', tops: 'women › tops & t-shirts', 'long sleeves': 'women › tops & t-shirts › long-sleeved tops',
-  'going out tops': 'women › tops & t-shirts › going-out tops', shirts: 'women › tops & t-shirts › shirts & blouses', knits: 'women › jumpers & sweaters',
+  'going out tops': 'women › tops & t-shirts › going-out tops', shirts: 'women › tops & t-shirts › shirts & blouses', jumpers: 'women › jumpers & sweaters › jumpers', knits: 'women › jumpers & sweaters',
   trousers: 'women › trousers & leggings', jeans: 'women › jeans', shorts: 'women › shorts', skirts: 'women › skirts',
   'short dresses': 'women › dresses › mini dresses', 'summer dresses': 'women › dresses › summer dresses', dresses: 'women › dresses', 'fancy dresses': 'women › dresses › going-out dresses',
   jackets: 'women › outerwear › jackets', coats: 'women › outerwear › coats', sneakers: 'women › shoes › trainers', shoes: 'women › shoes', heels: 'women › shoes › heels', sandals: 'women › shoes › sandals',
@@ -28,7 +28,7 @@ const SECTION_CATEGORY = {
 // a category counts as "automatic" (safe to update) if it's empty or came from a section or an import
 const autoCategory = (c) => !c || Object.values(SECTION_CATEGORY).includes(c) || /^women › [a-z &]+$/.test(c);
 function categoryPatch(it, sec) { return SECTION_CATEGORY[sec] && autoCategory(it.category) ? { category: SECTION_CATEGORY[sec] } : {}; }
-const DEFAULT_SECTIONS = ['tops', 'shirts', 'knits', 'trousers', 'jeans', 'shorts', 'skirts', 'short dresses', 'summer dresses', 'dresses', 'fancy dresses', 'jackets', 'coats', 'shoes', 'heels', 'sandals', 'bags', 'evening bags', 'accessories', 'lingerie', 'pyjamas'];
+const DEFAULT_SECTIONS = ['tops', 'shirts', 'jumpers', 'knits', 'trousers', 'jeans', 'shorts', 'skirts', 'short dresses', 'summer dresses', 'dresses', 'fancy dresses', 'jackets', 'coats', 'shoes', 'heels', 'sandals', 'bags', 'evening bags', 'accessories', 'lingerie', 'pyjamas'];
 // sections added in the december update, each placed after the one named
 const NEW_SECTIONS = [['shorts', 'jeans'], ['short dresses', 'skirts'], ['summer dresses', 'short dresses'], ['jackets', 'fancy dresses'], ['heels', 'shoes'], ['sandals', 'heels'], ['evening bags', 'bags'], ['pyjamas', 'lingerie']];
 // one-time tidy: [words in the name, sections it may currently be in, new section]
@@ -54,7 +54,7 @@ const SOURCES = ['shops', 'vinted', 'depop', 'vintage'];
 const TYPES = [
   ['a t-shirt', 'tops', 'tee'], ['a tank top', 'tops', 'tank top'], ['a halter neck top', 'tops', 'halter top'], ['a corset top', 'tops', 'corset top'],
   ['a bodysuit', 'tops', 'bodysuit'], ['a blouse', 'shirts', 'blouse'], ['a button-up shirt', 'shirts', 'shirt'],
-  ['a knitted sweater', 'knits', 'jumper'], ['a cardigan', 'knits', 'cardigan'], ['a sweatshirt or hoodie', 'knits', 'sweatshirt'],
+  ['a knitted sweater', 'jumpers', 'jumper'], ['a cardigan', 'knits', 'cardigan'], ['a sweatshirt or hoodie', 'knits', 'sweatshirt'],
   ['a pair of trousers', 'trousers', 'trousers'], ['a pair of shorts', 'trousers', 'shorts'], ['a pair of jeans', 'jeans', 'jeans'],
   ['a skirt', 'skirts', 'skirt'], ['a mini skirt', 'skirts', 'mini skirt'], ['a dress', 'dresses', 'dress'], ['a jumpsuit', 'dresses', 'jumpsuit'],
   ['a coat', 'coats', 'coat'], ['a jacket', 'coats', 'jacket'], ['a blazer', 'coats', 'blazer'], ['a leather jacket', 'coats', 'leather jacket'],
@@ -70,7 +70,7 @@ const REGIONS = ['italy', 'uk', 'us'];
 const I = {
   sun: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></svg>',
   sunmoon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6a6 6 0 0 0 0 12z" fill="currentColor"/><circle cx="12" cy="12" r="6"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M4.9 19.1l1.4-1.4M2 12h2"/></svg>',
-  palette: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1 .8-1.6 1.8-1.6H17a4 4 0 0 0 4-4C21 6.5 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10" cy="7" r="1.2" fill="currentColor"/><circle cx="14.5" cy="7" r="1.2" fill="currentColor"/></svg>',
+  palette: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5c.6 3.9 2.1 5.4 6 6-3.9.6-5.4 2.1-6 6-.6-3.9-2.1-5.4-6-6 3.9-.6 5.4-2.1 6-6z"/><path d="M18 13.5c.3 1.8 1 2.5 2.8 2.8-1.8.3-2.5 1-2.8 2.8-.3-1.8-1-2.5-2.8-2.8 1.8-.3 2.5-1 2.8-2.8z" fill="currentColor"/></svg>',
   star: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.2 5.6L20 9.3l-4.4 3.9 1.3 5.8L12 16l-4.9 3 1.3-5.8L4 9.3l5.8-.7z"/></svg>',
   moon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
   grid: (n) => `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="currentColor">${[...Array(n * 2)].map((_, k) => { const s = n === 3 ? 4.6 : 3.4, g = (18 - n * s) / (n - 1); return `<rect x="${(k % n) * (s + g)}" y="${Math.floor(k / n) * (s + g) + 4}" width="${s}" height="${s}" rx="1"/>`; }).join('')}</svg>`,
@@ -92,13 +92,13 @@ const I = {
 };
 const BUBBLE_TAIL = '<svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true"><path d="M0 0 C1 7 6 12 16 14 C9 14.5 3 12.5 0 9 Z" fill="currentColor"/></svg>';
 
-// the looks you can pick from (yellow button next to settings)
+// the looks you can pick from (sparkle button next to settings)
 const LOOKS = {
   blue: { name: 'periwinkle & brick', css: 'style.css', cls: '', colours: ['#C9D3E9', '#A3402B', '#FAF4E6', '#141414'], meta: '#C9D3E9' },
   cornflower: { name: 'cornflower & cream', css: 'style.css', cls: 'th-cornflower', colours: ['#6F90BA', '#FBF7EE', '#E4EBF4', '#4E6E99'], meta: '#6F90BA' },
   roasted: { name: 'roasted & butter', css: 'style.css', cls: 'th-roasted', colours: ['#F6F3EE', '#4B2E1F', '#F4E6A6', '#6F90BA'], meta: '#F6F3EE' },
   classic: { name: 'classic navy', css: 'classic.css', cls: '', colours: ['#FFFFFF', '#D6E6F5', '#1F2B4D', '#B3261E'], meta: '#FFFFFF' },
-  white: { name: 'classic, white title', css: 'classic.css', cls: 'title-white', colours: ['#FFFFFF', '#1F2B4D', '#B3261E', '#F4ECDD'], meta: '#FFFFFF' },
+  white: { name: 'classic, white title', css: 'classic.css', cls: 'title-white', colours: ['#FAF5EA', '#1F2B4D', '#B3261E', '#F4ECDD'], meta: '#FAF5EA' },
 };
 function applyLook(t) {
   const L = LOOKS[t] || LOOKS.blue; S.theme = LOOKS[t] ? t : 'blue'; localStorage.setItem('mc.theme', S.theme);
@@ -173,7 +173,7 @@ const SEASONS = { all: 'all year', summer: 'summer', winter: 'autumn / winter' }
 function seasonGuess(it) {
   const n = (it.name || '').toLowerCase();
   if (['shorts', 'summer dresses', 'sandals', 'swimwear', 'vests'].includes(it.section) || /linen|bikini|swim|sandal|summer|crochet|espadrille|raffia|straw|broderie|halter/.test(n)) return 'summer';
-  if (['knits', 'coats'].includes(it.section) || /wool|cashmere|knit|cardigan|jumper|sweater|boot|coat|scarf|fleece|corduroy|cord |velvet|puffer|shearling|tartan|turtleneck|roll neck|christmas/.test(n)) return 'winter';
+  if (['knits', 'jumpers', 'coats'].includes(it.section) || /wool|cashmere|knit|cardigan|jumper|sweater|boot|coat|scarf|fleece|corduroy|cord |velvet|puffer|shearling|tartan|turtleneck|roll neck|christmas/.test(n)) return 'winter';
   return 'all';
 }
 const seasonOf = (it) => S.settings?.data?.season?.[it.id] || seasonGuess(it);
@@ -541,6 +541,20 @@ async function loadAll() {
     }
     await saveSettings({ data: { ...(S.settings.data || {}), cleanNotes1: true } });
   }
+  // one-time: a jumpers section (right before knits), with jumpers and sweaters moved out of knits
+  if (!S.settings.data?.addedJumpers) {
+    const o = sections();
+    if (!o.includes('jumpers')) o.splice(o.includes('knits') ? o.indexOf('knits') : o.length, 0, 'jumpers');
+    const list = S.items.filter((it) => it.section === 'knits' && /jumper|sweater|pullover|crew ?neck|turtleneck|roll ?neck|polo neck/.test((it.name || '').toLowerCase()) && !/cardigan/.test((it.name || '').toLowerCase()));
+    if (list.length) {
+      try {
+        await must(sb.from('items').update({ section: 'jumpers' }).in('id', list.map((x) => x.id)));
+        for (const it of list) { it.section = 'jumpers'; const c = categoryPatch(it, 'jumpers'); if (c.category) { it.category = c.category; sb.from('items').update(c).eq('id', it.id).then(() => {}); } }
+      } catch (e) { console.error(e); }
+    }
+    await saveSettings({ section_order: o, data: { ...(S.settings.data || {}), addedJumpers: true } });
+    if (list.length) setTimeout(() => toast(`new jumpers section — ${list.length} piece${list.length === 1 ? '' : 's'} moved in from knits`, 5000), 900);
+  }
   // one-time: add the december sections and move obvious pieces into them
   if (!S.settings.data?.addedSections2) {
     const o = sections();
@@ -643,7 +657,7 @@ function viewCloset() {
     ${S.items.length && !S.reorder ? `<div class="between"><span class="muted">${S.selecting ? `${S.selected.size} selected` : ''}</span><div class="tlinks">
       ${S.selecting
         ? `<button data-act="select-all">select all</button><button class="on" data-act="selecting">cancel</button>`
-        : `${[3, 4].map((n) => `<button class="${S.cols === n ? 'on' : ''}" data-act="cols" data-v="${n}" aria-pressed="${S.cols === n}" aria-label="${n} per row">${n}</button>`).join('')}<button data-act="selecting">select</button>${S.section === 'all' ? '<button data-act="reorder">reorder</button>' : ''}`}</div></div>` : ''}
+        : `<button data-act="selecting">select</button>${S.section === 'all' ? '<button data-act="reorder">reorder</button>' : ''}${[3, 4].map((n) => `<button class="${S.cols === n ? 'on' : ''}" data-act="cols" data-v="${n}" aria-pressed="${S.cols === n}" aria-label="${n} per row">${n}</button>`).join('')}`}</div></div>` : ''}
     ${S.reorder ? `<div class="between"><span class="muted">move sections up or down</span><button class="btn dark" style="height:38px;font-size:14px" data-act="reorder">done</button></div>` : ''}
     ${body}
   </main>
@@ -1438,11 +1452,12 @@ function bindBoard(id) {
 }
 
 // closet drag and drop: hold a piece, then drop it on a section or a city
-const DRAG = { timer: null, on: false, ids: [], ghost: null, panel: null, sx: 0, sy: 0, over: null, justDropped: 0 };
+const DRAG = { timer: null, on: false, ids: [], ghost: null, panel: null, sx: 0, sy: 0, over: null, justDropped: 0, moved: false, menu: null };
 function dragCancelTimer() { clearTimeout(DRAG.timer); DRAG.timer = null; }
 function dragStart(tile, x, y) {
   const id = tile.dataset.id; if (!id) return;
-  DRAG.on = true;
+  closeHoldMenu();
+  DRAG.on = true; DRAG.moved = false;
   DRAG.ids = S.selecting && S.selected.has(id) ? [...S.selected] : [id];
   if (navigator.vibrate) navigator.vibrate(15);
   const img = tile.querySelector('img');
@@ -1451,8 +1466,9 @@ function dragStart(tile, x, y) {
   document.body.appendChild(g); DRAG.ghost = g;
   const cur = S.items.find((i) => i.id === id);
   const p = document.createElement('div'); p.className = 'drop-panel';
-  p.innerHTML = `<div class="drop-inner"><div class="drop-hint small" style="width:100%">drop on a piece to put it there · bring it down here for sections ↓</div>${sections().map((s) => `<div class="drop" data-drop-sec="${esc(s)}" ${DRAG.ids.length === 1 && cur?.section === s ? 'data-here="1"' : ''}>${esc(s)}</div>`).join('')}
+  p.innerHTML = `<div class="drop-inner"><div class="drop-hint small" style="width:100%">pick a section, or drag onto a piece to put it there</div>${sections().map((s) => `<div class="drop" data-drop-sec="${esc(s)}" ${DRAG.ids.length === 1 && cur?.section === s ? 'data-here="1"' : ''}>${esc(s)}</div>`).join('')}
     <div class="drop city" data-drop-city="london">${I.pin} london</div><div class="drop city" data-drop-city="milan">${I.pin} milan</div></div>`;
+  p.classList.add('open');
   document.body.appendChild(p); DRAG.panel = p;
   document.body.classList.add('dragging');
   dragMove(x, y);
@@ -1460,6 +1476,8 @@ function dragStart(tile, x, y) {
 function dragMove(x, y) {
   if (!DRAG.ghost) return;
   DRAG.ghost.style.transform = `translate(${x - 70}px, ${y - 100}px)`;
+  // until your finger actually moves, just show the options (nothing is picked)
+  if (!DRAG.moved) { if (Math.hypot(x - DRAG.sx, y - DRAG.sy) < 14) return; DRAG.moved = true; }
   const hit = document.elementFromPoint(x, y);
   let t = hit?.closest('.drop') || hit?.closest('main .section-head[data-sec]');
   if (!t) { const tl = hit?.closest('main .tile[data-id]'); if (tl && !DRAG.ids.includes(tl.dataset.id)) t = tl; }
@@ -1485,11 +1503,36 @@ async function placeBefore(ids, targetId) {
   await saveSettings({ data: { ...(S.settings.data || {}), pos } });
   if (moving.length) await moveTo(sec, moving.map((x) => x.id)); else { toast('moved'); render(); }
 }
+// lifted without moving: keep the options up as a menu you can tap
+function closeHoldMenu() { DRAG.menu?.remove(); DRAG.menu = null; document.getElementById('hold-bg')?.remove(); }
+function openHoldMenu(panel, ids) {
+  DRAG.over?.classList.remove('hot');
+  panel.classList.add('open', 'menu');
+  const hint = panel.querySelector('.drop-hint'); if (hint) hint.textContent = ids.length > 1 ? `move ${ids.length} pieces to…` : 'move to…';
+  const inner = panel.querySelector('.drop-inner');
+  if (ids.length === 1) inner.insertAdjacentHTML('beforeend', `<div class="drop city" data-hold="open">open piece</div>`);
+  inner.insertAdjacentHTML('beforeend', `<div class="drop city" data-hold="select">select</div><div class="drop city" data-hold="cancel">${I.x} cancel</div>`);
+  const bg = document.createElement('div'); bg.id = 'hold-bg'; bg.className = 'hold-bg';
+  document.body.appendChild(bg);
+  DRAG.menu = panel;
+  const opened = Date.now();
+  bg.addEventListener('click', () => { if (Date.now() - opened > 350) closeHoldMenu(); });
+  panel.addEventListener('click', async (e) => {
+    if (Date.now() - opened < 350) return;
+    const d = e.target.closest('.drop'); if (!d) return;
+    closeHoldMenu();
+    if (d.dataset.hold === 'open') go('item/' + ids[0]);
+    else if (d.dataset.hold === 'select') { S.selecting = true; S.selected = new Set(ids); render(); }
+    else if (d.dataset.dropSec) await moveTo(d.dataset.dropSec, ids);
+    else if (d.dataset.dropCity) { S.selected = new Set(ids); await bulkUpdate({ city: d.dataset.dropCity }, `moved to ${d.dataset.dropCity}`); }
+  });
+}
 async function dragEnd() {
-  const t = DRAG.over, ids = DRAG.ids;
-  DRAG.ghost?.remove(); DRAG.panel?.remove(); document.body.classList.remove('dragging');
-  Object.assign(DRAG, { on: false, ghost: null, panel: null, over: null, ids: [], justDropped: Date.now() });
-  if (!t) return;
+  const t = DRAG.over, ids = DRAG.ids, moved = DRAG.moved;
+  DRAG.ghost?.remove(); document.body.classList.remove('dragging');
+  if (!moved && DRAG.panel) openHoldMenu(DRAG.panel, ids); else DRAG.panel?.remove();
+  Object.assign(DRAG, { on: false, ghost: null, panel: null, over: null, ids: [], moved: false, justDropped: Date.now() });
+  if (!t || !moved) return;
   if (t.classList.contains('tile')) await placeBefore(ids, t.dataset.id);
   else if (t.dataset.sec) await moveTo(t.dataset.sec, ids);
   else if (t.dataset.dropSec) await moveTo(t.dataset.dropSec, ids);
@@ -1516,7 +1559,7 @@ document.addEventListener('click', (e) => { if (Date.now() - DRAG.justDropped < 
 document.addEventListener('dragstart', (e) => { if (e.target.closest?.('.tile')) e.preventDefault(); });
 
 // ---------- start ----------
-window.addEventListener('hashchange', () => { S.sheet = null; S.selecting = false; S.selected = new Set(); if (route().name !== 'collage') S.selPiece = null; render(); });
+window.addEventListener('hashchange', () => { closeHoldMenu(); S.sheet = null; S.selecting = false; S.selected = new Set(); if (route().name !== 'collage') S.selPiece = null; render(); });
 sb.auth.onAuthStateChange((_e, session) => {
   // run outside the auth callback: calling supabase inside it can stall
   setTimeout(async () => {

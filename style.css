@@ -217,7 +217,6 @@ html.th-roasted .chip.on{background:#4B2E1F;color:#F4E6A6}
 html.th-roasted .round-btn.light{background:#6F90BA!important;color:#F6F3EE}
 html.th-roasted .section-head h2{font-weight:600!important}
 /* looks button + looks page */
-.round-btn.looks-btn{background:#F4E6A6!important;color:#4B2E1F!important;border:none!important}
 .look-row{display:flex;align-items:center;gap:14px;width:100%;text-align:left;cursor:pointer;min-height:64px;font-size:16px;font-weight:500;color:inherit}
 .look-row.on{outline:2px solid currentColor;outline-offset:-2px}
 .look-dots{display:flex}
@@ -249,3 +248,12 @@ main.screen > .hero-top .round-btn,main.screen > .between .round-btn{width:40px;
 .bubble{white-space:nowrap;font-size:21px;padding-left:16px;padding-right:16px}
 main.screen > .hero-top .round-btn,main.screen > .between .round-btn{width:38px;height:38px}
 html.th-cornflower .bubble{font-size:26px;padding:0}
+/* v38: bottom bar sits lower, closer to the bottom of the phone */
+.nav{bottom:max(8px, calc(var(--safe-b) - 18px))}
+.bar{bottom:calc(62px + max(8px, calc(var(--safe-b) - 18px)))}
+html.th-cornflower .nav{bottom:0;padding-bottom:max(10px, calc(var(--safe-b) - 10px))}
+html.th-cornflower .bar{bottom:calc(62px + max(10px, calc(var(--safe-b) - 10px)))}
+/* long-press menu */
+.hold-bg{position:fixed;inset:0;z-index:69;background:rgba(20,20,20,.18)}
+.drop-panel.menu{max-height:70vh;overflow-y:auto}
+.drop-panel.menu .drop{cursor:pointer}
