@@ -172,7 +172,8 @@ const thumbPath = (it) => (it.image_path ? it.image_path.replace(/[^/]+$/, 'thum
 // small picture for grids and lists; falls back to the full cut-out if there's no thumbnail yet
 const itemThumb = (it) => it.image_path
   ? `<img data-path="${esc(thumbPath(it))}" data-fallback="${esc(it.image_path)}" alt="${esc(it.name)}" loading="lazy">`
-  : pic(it.original_path, it.name, 'photo');
+  : it.original_path ? pic(it.original_path, it.name, 'photo')
+  : `<span style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;height:100%;padding:10px;text-align:center;font-size:12px;line-height:1.3;color:var(--muted);border:1.5px dashed var(--line2);border-radius:10px">${I.camera}<span>${esc(it.name || 'untitled')}</span></span>`;
 async function makeThumb(blob) {
   const c = canvasFrom(await loadImage(blob), 360);
   const webp = await toBlob(c, 'image/webp', 0.82);
@@ -561,8 +562,8 @@ function viewItem(id) {
   const select = (k, label, opts) => `<div class="field"><label for="f-${k}">${label}</label><select id="f-${k}" data-act="field" data-k="${k}"><option value="">choose</option>${opts.map((o) => `<option ${it[k] === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div>`;
   const statusAction = {
     closet: `<button class="btn accent" style="flex:1" data-act="status" data-v="to_sell">${I.tag} sell this</button>`,
-    to_sell: `<button class="btn accent" style="flex:1" data-act="mark-listed">mark as listed</button>`,
-    listed: `<button class="btn accent" style="flex:1" data-act="mark-sold">mark as sold</button>`,
+    to_sell: `<button class="btn" style="flex:1" data-act="unlist">not selling</button><button class="btn accent" style="flex:1" data-act="mark-listed">mark as listed</button>`,
+    listed: `<button class="btn" style="flex:1" data-act="unlist">remove listing</button><button class="btn accent" style="flex:1" data-act="mark-sold">mark as sold</button>`,
     sold: `<button class="btn" style="flex:1" data-act="status" data-v="closet">back to my closet</button>`,
   }[it.status] || '';
   return `<main class="screen has-bar stack">
@@ -570,6 +571,7 @@ function viewItem(id) {
       <div class="row" style="gap:0"><button class="icon-btn" data-act="fav" data-id="${it.id}" style="color:var(--accent)" aria-label="${it.favourite ? 'remove from' : 'add to'} favourites" aria-pressed="${it.favourite}">${I.heart(it.favourite).replace(/18/g, '22')}</button>
       <button class="icon-btn" data-act="delete-item" aria-label="delete item">${I.x}</button></div></div>
     <div class="hero">${pic(heroPath, it.name, heroPath === it.original_path ? 'photo' : '')}</div>
+    <label class="btn ${heroPath ? 'ghost' : 'accent'} full" style="${heroPath ? 'margin-top:-4px;font-size:13px;padding:6px' : ''}">${I.camera} ${heroPath ? 'replace photo' : 'add a photo — it makes the white cut-out'}<input type="file" accept="image/*" hidden data-act="mainphoto"></label>
     ${it.image_path && it.original_path ? `<div class="row" style="justify-content:center"><button class="chip ${showOriginal ? '' : 'on'}" data-act="hero" data-v="cut">clean cut-out</button><button class="chip ${showOriginal ? 'on' : ''}" data-act="hero" data-v="orig">original photo</button></div>` : ''}
     <div class="stack" style="gap:2px">
       <input class="hand" style="font-size:24px;border:none;background:transparent;padding:0;width:100%" value="${esc(it.name)}" placeholder="name this piece" data-act="field" data-k="name" aria-label="name">
@@ -638,7 +640,7 @@ function viewWishlist() {
     const good = w.good_price != null && w.current_price != null && Number(w.current_price) <= Number(w.good_price);
     const last = (w.history || []).slice(-1)[0];
     const status = good ? '<span class="pill accent">good price now</span>' : last?.error ? '<span class="pill">couldn’t read the price</span>' : w.last_checked ? '<span class="pill">watching</span>' : '<span class="pill">not checked yet</span>';
-    const box = (k, label) => `<label style="background:${k === 'good_price' ? '#E8ECF3' : 'var(--tile)'};border-radius:10px;padding:6px 10px;display:flex;flex-direction:column;gap:2px"><span class="small muted">${label}</span><input type="text" inputmode="decimal" data-num="1" value="${esc(w[k] ?? '')}" placeholder="—" data-act="w-field" data-id="${w.id}" data-k="${k}" style="border:none;background:transparent;font-size:16px;font-weight:600;padding:0;width:100%"></label>`;
+    const box = (k, label) => `<label style="background:${k === 'good_price' ? '#E8ECF3' : 'var(--tile)'};border-radius:10px;padding:6px 10px;display:flex;flex-direction:column;gap:2px"><span class="small muted">${label} (${esc(w.currency || '€')})</span><input type="text" inputmode="decimal" data-num="1" value="${esc(w[k] ?? '')}" placeholder="—" data-act="w-field" data-id="${w.id}" data-k="${k}" style="border:none;background:transparent;font-size:16px;font-weight:600;padding:0;width:100%"></label>`;
     return `<div class="card stack" style="gap:10px">
       <div class="row" style="align-items:flex-start">${w.image_path && /^https?:/.test(w.image_path) ? `<a href="${esc(w.url)}" target="_blank" rel="noopener" class="thumb" style="width:56px;height:56px;border-radius:10px;overflow:hidden;flex:none"><img src="${esc(w.image_path)}" alt="" class="photo" referrerpolicy="no-referrer" loading="lazy"></a>` : ''}<div style="flex:1;min-width:0" class="stack">
         <input value="${esc(w.name)}" placeholder="what is it?" data-act="w-field" data-id="${w.id}" data-k="name" style="border:none;background:transparent;font-weight:600;font-size:17px;padding:0" aria-label="name">
@@ -826,6 +828,21 @@ async function savePending() {
   if (!S.pending.length) go('closet'); else render();
 }
 
+async function replaceMainPhoto(it, file) {
+  try {
+    toast('making the cut-out…', 60000);
+    const [o] = await preparePhoto(file, (m) => toast(m, 60000));
+    const base = `${uid()}/items/${it.id}`; const t = Date.now();
+    const original_path = await upload(`${base}/original-${t}.jpg`, o.original);
+    const patch = { original_path, image_path: null };
+    if (o.cut) {
+      patch.image_path = await upload(`${base}/cutout-${t}/cutout.${o.cut.type === 'image/webp' ? 'webp' : 'png'}`, o.cut);
+      try { await upload(patch.image_path.replace(/[^/]+$/, 'thumb.webp'), await makeThumb(o.cut)); } catch (e) { console.error(e); }
+    }
+    if (!(it.colours || []).length && o.colours?.length) patch.colours = o.colours;
+    await saveItem(it, patch); toast(o.note || 'photo added'); render();
+  } catch (e) { console.error(e); toast("couldn't use that photo"); }
+}
 async function addPhotosTo(it, files, kind) {
   const list = [...files]; if (!list.length) return;
   toast('uploading…');
@@ -890,6 +907,9 @@ async function importBatch(file) {
       if (cut) { try { await upload(`${base}/thumb.webp`, thumb || await makeThumb(cut)); } catch (e) { console.error(e); } }
       if (orig) row.original_path = await upload(`${base}/original.jpg`, orig);
       if (label) row.label_path = await upload(`${base}/label.jpg`, label);
+      const extras = [];
+      for (const [n, e] of (it.extras || []).entries()) { const b = await blobOf(e, 'image/jpeg'); if (b) extras.push(await upload(`${base}/extra-${n + 1}.jpg`, b)); }
+      if (extras.length) row.extra_paths = extras;
       const saved = await must(sb.from('items').insert(row).select().single());
       S.items.push(saved); done++; if (it.key) existing.add(it.key);
     } catch (e) { console.error(e); }
@@ -941,6 +961,12 @@ const clickActs = {
   'save-pending': savePending,
   hero(el) { S.showOriginal = el.dataset.v === 'orig' ? route().id : null; render(); },
   async move(el) { const it = S.items.find((x) => x.id === route().id); await saveItem(it, { city: el.dataset.v }); toast(`moved to ${el.dataset.v}`); render(); },
+  async unlist() {
+    const it = S.items.find((x) => x.id === route().id); if (!it) return;
+    const where = it.listed_on?.length ? ` it'll go back to your closet. remember to delete it on ${it.listed_on.join(' & ')} too.` : ' it’ll go back to your closet.';
+    if (!confirm('take this off sale?' + where)) return;
+    await saveItem(it, { status: 'closet', listed_on: [] }); toast('back in your closet');
+  },
   async status(el) {
     const it = S.items.find((x) => x.id === route().id); const patch = { status: el.dataset.v };
     if (el.dataset.v === 'to_sell' && !it.parcel_size) patch.parcel_size = ['coats', 'shoes', 'bags'].includes(it.section) ? 'medium' : 'small';
@@ -1057,6 +1083,7 @@ document.addEventListener('change', async (ev) => {
     else if (act === 'p-city') S.pending[+el.dataset.i].city = el.value;
     else if (act === 'colour-add' && el.value) { const it = S.items.find((x) => x.id === route().id); if (!it.colours.includes(el.value)) await saveItem(it, { colours: [...it.colours, el.value] }); render(); }
     else if (act === 'field' && el.tagName === 'SELECT') { const it = S.items.find((x) => x.id === route().id); await saveItem(it, { [el.dataset.k]: el.value }); render(); }
+    else if (act === 'mainphoto') { const it = S.items.find((x) => x.id === route().id); const f = el.files[0]; el.value = ''; if (it && f) await replaceMainPhoto(it, f); }
     else if (act === 'label' || act === 'extras') { const it = S.items.find((x) => x.id === route().id); await addPhotosTo(it, el.files, act === 'label' ? 'label' : 'extra'); el.value = ''; }
     else if (act === 'ds-photos') { for (const f of el.files) S.draftSearch.files.push({ file: f, url: URL.createObjectURL(f) }); el.value = ''; render(); }
     else if (act === 'ds-keep') S.draftSearch.keep_watching = el.checked;
