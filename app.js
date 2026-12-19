@@ -53,6 +53,8 @@ const REGIONS = ['italy', 'uk', 'us'];
 
 // ---------- icons ----------
 const I = {
+  sun: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></svg>',
+  moon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
   grid: (n) => `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="currentColor">${[...Array(n * 2)].map((_, k) => { const s = n === 3 ? 4.6 : 3.4, g = (18 - n * s) / (n - 1); return `<rect x="${(k % n) * (s + g)}" y="${Math.floor(k / n) * (s + g) + 4}" width="${s}" height="${s}" rx="1"/>`; }).join('')}</svg>`,
   plus: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
   back: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
@@ -77,6 +79,7 @@ const S = {
   user: null, loading: true,
   items: [], settings: null, wishlist: [], searches: [], results: [], collages: [],
   city: localStorage.getItem('mc.city') || 'milan',
+  theme: localStorage.getItem('mc.theme') === 'classic' ? 'classic' : 'blue',
   cols: localStorage.getItem('mc.cols') === '4' ? 4 : 3,
   section: 'all', reorder: false, selecting: false, selected: new Set(),
   sellTab: 'to_sell',
@@ -544,6 +547,7 @@ function viewCloset() {
     <div class="between">
       <div class="stack" style="gap:4px"><h1 class="bubble">marti's closet${BUBBLE_TAIL}</h1><span class="muted">${closet.length} items</span></div>
       <div class="row" style="gap:6px">
+        <button class="round-btn light" data-act="theme" aria-label="switch look" style="border:1px solid var(--line2)">${S.theme === 'classic' ? I.moon : I.sun}</button>
         <a href="#/more" class="round-btn light" aria-label="settings, import and backup" style="border:1px solid var(--line2)">${I.gear}</a>
         <button class="round-btn" aria-label="add items" data-act="add-sheet">${I.plus}</button>
       </div>
@@ -1074,6 +1078,12 @@ async function exportPhotos() {
 const clickActs = {
   async fav(el) { const it = S.items.find((x) => x.id === el.dataset.id); await saveItem(it, { favourite: !it.favourite }); render(); },
   city(el) { S.city = el.dataset.v; localStorage.setItem('mc.city', S.city); render(); },
+  theme() {
+    S.theme = S.theme === 'classic' ? 'blue' : 'classic'; localStorage.setItem('mc.theme', S.theme);
+    const l = document.getElementById('theme-css'); if (l) l.href = (S.theme === 'classic' ? 'classic.css' : 'style.css') + '?v=29';
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', S.theme === 'classic' ? '#FFFFFF' : '#C9D3E9');
+    render();
+  },
   cols(el) { S.cols = +el.dataset.v; localStorage.setItem('mc.cols', S.cols); render(); },
   section(el) { S.section = el.dataset.v; S.reorder = false; render(); },
   reorder() { S.reorder = !S.reorder; S.selecting = false; render(); },
