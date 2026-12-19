@@ -13,9 +13,9 @@ const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: tr
 
 // ---------- constants ----------
 const CITIES = ['london', 'milan'];
-const DEFAULT_SECTIONS = ['tops', 'shirts', 'knits', 'trousers', 'jeans', 'shorts', 'skirts', 'short dresses', 'dresses', 'fancy dresses', 'jackets', 'coats', 'shoes', 'heels', 'sandals', 'bags', 'evening bags', 'accessories', 'lingerie', 'pyjamas'];
+const DEFAULT_SECTIONS = ['tops', 'shirts', 'knits', 'trousers', 'jeans', 'shorts', 'skirts', 'short dresses', 'summer dresses', 'dresses', 'fancy dresses', 'jackets', 'coats', 'shoes', 'heels', 'sandals', 'bags', 'evening bags', 'accessories', 'lingerie', 'pyjamas'];
 // sections added in the december update, each placed after the one named
-const NEW_SECTIONS = [['shorts', 'jeans'], ['short dresses', 'skirts'], ['jackets', 'fancy dresses'], ['heels', 'shoes'], ['sandals', 'heels'], ['evening bags', 'bags'], ['pyjamas', 'lingerie']];
+const NEW_SECTIONS = [['shorts', 'jeans'], ['short dresses', 'skirts'], ['summer dresses', 'short dresses'], ['jackets', 'fancy dresses'], ['heels', 'shoes'], ['sandals', 'heels'], ['evening bags', 'bags'], ['pyjamas', 'lingerie']];
 // one-time tidy: [words in the name, sections it may currently be in, new section]
 const AUTO_MOVE = [
   [/pyjama|pajama|nightie|nightdress/, null, 'pyjamas'],
@@ -70,7 +70,7 @@ const I = {
   list: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
   link: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>'
 };
-const BUBBLE_TAIL = '<svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true"><path d="M0 0 C1 7 6 12 16 14 C9 14.5 3 12.5 0 9 Z" fill="#D6E6F5"/></svg>';
+const BUBBLE_TAIL = '<svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true"><path d="M0 0 C1 7 6 12 16 14 C9 14.5 3 12.5 0 9 Z" fill="currentColor"/></svg>';
 
 // ---------- state ----------
 const S = {
@@ -380,7 +380,7 @@ async function guessType(c, onStep) {
 
 // prepare one photo: original (jpeg) + cut-out + colours + a guessed section and name.
 // with "several items in each photo" on, returns one entry per separate piece.
-async function preparePhoto(file, onStep) {
+async function preparePhoto(file, onStep, opts = {}) {
   const img = await loadImage(file);
   const big = canvasFrom(img, 1600);
   let pieces = []; let note = '';
@@ -393,7 +393,7 @@ async function preparePhoto(file, onStep) {
       const pngBlob = await cutOut(await toBlob(small, 'image/jpeg', 0.9), (p) => onStep?.(`getting the cut-out helper ready (first time only) ${Math.round(p * 100)}%`));
       const full = document.createElement('canvas'); full.width = small.width; full.height = small.height;
       full.getContext('2d').drawImage(await loadImage(pngBlob), 0, 0, full.width, full.height);
-      const info = S.multi ? components(full) : null;
+      const info = S.multi && !opts.single ? components(full) : null;
       if (info && info.comps.length > 1) {
         pieces = info.comps.map((cp) => { const m = maskComponent(full, info, cp); return { cut: trim(m.canvas), orig: cropRel(big, m.box) }; });
       } else pieces = [{ cut: trim(full), orig: big }];
@@ -435,6 +435,12 @@ async function loadAll() {
     const o = [...(S.settings.section_order || DEFAULT_SECTIONS)];
     if (!o.includes('fancy dresses')) o.splice(o.includes('dresses') ? o.indexOf('dresses') + 1 : o.length, 0, 'fancy dresses');
     await saveSettings({ section_order: o, data: { ...(S.settings.data || {}), addedFancy: true } });
+  }
+  // one-time: add summer dresses
+  if (!S.settings.data?.addedSummer) {
+    const o = sections();
+    if (!o.includes('summer dresses')) o.splice(o.includes('short dresses') ? o.indexOf('short dresses') + 1 : o.includes('dresses') ? o.indexOf('dresses') : o.length, 0, 'summer dresses');
+    await saveSettings({ section_order: o, data: { ...(S.settings.data || {}), addedSummer: true } });
   }
   // one-time: trim imported notes down to the description and the original price
   if (!S.settings.data?.cleanNotes1) {
@@ -480,7 +486,7 @@ async function saveSettings(patch) {
 
 // ---------- views ----------
 function nav(active) {
-  const tab = (key, href, icon, label) => `<a href="#/${href}" class="${active === key ? 'on' : ''}" ${active === key ? 'aria-current="page"' : ''}>${icon}<span>${label}</span></a>`;
+  const tab = (key, href, icon, label) => `<a href="#/${href}" class="${active === key ? 'on' : ''}" ${active === key ? 'aria-current="page"' : ''}>${icon}<span class="sr">${label}</span></a>`;
   return `<nav class="nav" aria-label="main">${tab('closet', 'closet', I.closet, 'closet')}${tab('collages', 'collages', I.collage, 'collages')}${tab('sell', 'sell', I.tag, 'to sell')}${tab('wishlist', 'wishlist', I.heart(false).replace('18', '22').replace('18', '22'), 'wishlist')}${tab('search', 'search', I.search, 'search')}</nav>`;
 }
 
@@ -510,9 +516,9 @@ function tile(it) {
 }
 
 function viewCloset() {
-  const closet = S.items.filter((i) => i.status !== 'sold' && inCity(i));
+  const closet = S.items.filter((i) => !['sold', 'listed'].includes(i.status) && inCity(i));
   const secs = sections();
-  const chips = ['all', 'favourites', ...secs].map((s) => `<button class="chip ${S.section === s ? 'on' : ''}" data-act="section" data-v="${esc(s)}">${esc(s)}</button>`).join('');
+  const chips = ['all', 'favourites', ...secs].map((s) => `<button class="chip ${S.section === s ? 'on' : ''}" data-act="section" data-v="${esc(s)}" ${s === 'favourites' ? `aria-label="favourites" style="padding:0 12px;display:flex;align-items:center"` : ''}>${s === 'favourites' ? I.heart(S.section === s) : esc(s)}</button>`).join('');
   let body = '';
   if (!S.items.length) {
     body = `<div class="empty stack"><p>your closet is empty.</p><p class="small">tap <b>+</b> to add photos — you can pick lots at once.</p></div>`;
@@ -528,7 +534,7 @@ function viewCloset() {
   } else if (S.section === 'all') {
     body = secs.map((s) => {
       const list = closet.filter((x) => x.section === s); if (!list.length) return '';
-      return `<section style="margin-bottom:22px"><div class="section-head"><h2 style="margin:0;font-size:17px;font-weight:600;color:#1F2B4D;text-transform:lowercase">${esc(s)}</h2><span class="muted">${list.length}</span></div><div class="grid${S.cols}">${list.map((i) => tile(i)).join('')}</div></section>`;
+      return `<section style="margin-bottom:22px"><div class="section-head"><h2 style="margin:0;font-size:17px;font-weight:600;color:var(--sechead);text-transform:lowercase">${esc(s)}</h2><span class="muted">${list.length}</span></div><div class="grid${S.cols}">${list.map((i) => tile(i)).join('')}</div></section>`;
     }).join('') || `<div class="empty">nothing in ${esc(S.city)} yet.</div>`;
   } else {
     const list = closet.filter((x) => (S.section === 'favourites' ? x.favourite : x.section === S.section));
@@ -539,16 +545,15 @@ function viewCloset() {
       <div class="stack" style="gap:4px"><h1 class="bubble">marti's closet${BUBBLE_TAIL}</h1><span class="muted">${closet.length} items</span></div>
       <div class="row" style="gap:6px">
         <a href="#/more" class="round-btn light" aria-label="settings, import and backup" style="border:1px solid var(--line2)">${I.gear}</a>
-        <label class="round-btn" aria-label="add items">${I.plus}<input type="file" accept="image/*" multiple hidden data-act="pick"></label>
+        <button class="round-btn" aria-label="add items" data-act="add-sheet">${I.plus}</button>
       </div>
     </div>
     <div class="seg" role="group" aria-label="city">${['london', 'milan', 'all'].map((c) => `<button class="${S.city === c ? 'on' : ''}" data-act="city" data-v="${c}" aria-pressed="${S.city === c}">${c}</button>`).join('')}</div>
     <div class="chips">${chips}</div>
-    ${S.items.length && !S.reorder ? `<div class="between"><span class="muted">${S.selecting ? `${S.selected.size} selected` : ''}</span><div class="row" style="gap:8px">
-      ${S.selecting ? '' : `<div class="cols" role="group" aria-label="pieces per row">${[3, 4].map((n) => `<button class="${S.cols === n ? 'on' : ''}" data-act="cols" data-v="${n}" aria-pressed="${S.cols === n}" aria-label="${n} per row">${I.grid(n)}</button>`).join('')}</div>`}
-      ${S.selecting ? `<button class="btn" style="height:38px;font-size:14px" data-act="select-all">select all</button>` : ''}
-      <button class="btn ${S.selecting ? 'dark' : ''}" style="height:38px;font-size:14px" data-act="selecting">${S.selecting ? 'cancel' : 'select'}</button>
-      ${S.section === 'all' && !S.selecting ? `<button class="btn" style="height:38px;font-size:14px" data-act="reorder">${I.list}reorder</button>` : ''}</div></div>` : ''}
+    ${S.items.length && !S.reorder ? `<div class="between"><span class="muted">${S.selecting ? `${S.selected.size} selected` : ''}</span><div class="tlinks">
+      ${S.selecting
+        ? `<button data-act="select-all">select all</button><button class="on" data-act="selecting">cancel</button>`
+        : `${[3, 4].map((n) => `<button class="${S.cols === n ? 'on' : ''}" data-act="cols" data-v="${n}" aria-pressed="${S.cols === n}" aria-label="${n} per row">${n}</button>`).join('')}<button data-act="selecting">select</button>${S.section === 'all' ? '<button data-act="reorder">reorder</button>' : ''}`}</div></div>` : ''}
     ${S.reorder ? `<div class="between"><span class="muted">move sections up or down</span><button class="btn dark" style="height:38px;font-size:14px" data-act="reorder">done</button></div>` : ''}
     ${body}
   </main>
@@ -566,7 +571,9 @@ function viewAdd() {
     <div class="row" style="align-items:flex-start">
       <div class="thumb" style="width:96px;height:96px">${p.preview ? `<img src="${p.preview}" alt="" class="${p.cut ? '' : 'photo'}">` : ''}</div>
       <div class="stack" style="gap:8px;flex:1;min-width:0">
-        ${p.status !== 'ready' ? `<span class="muted small">${esc(p.status)}</span>${p.pct != null ? `<div class="progress"><div style="width:${Math.round(p.pct * 100)}%"></div></div>` : ''}` : `
+        ${p.status === 'choose' ? `<span class="small" style="font-weight:600">${esc(p.fixedName || 'from your link')} — pick the photo to use</span><div class="row" style="gap:6px;overflow-x:auto">${p.images.map((u, k) => `<button class="thumb" style="width:64px;height:84px;border:none;padding:0;background:var(--cream);flex:none" data-act="link-img" data-i="${i}" data-k="${k}" aria-label="use photo ${k + 1}"><img src="${esc(u)}" alt="" class="photo" referrerpolicy="no-referrer"></button>`).join('')}</div>`
+        : p.status === 'failed' ? `<span class="small">${esc(p.link || '')}</span>`
+        : p.status !== 'ready' ? `<span class="muted small">${esc(p.status)}</span>${p.pct != null ? `<div class="progress"><div style="width:${Math.round(p.pct * 100)}%"></div></div>` : ''}` : `
         <input class="input" style="height:42px" data-act="p-name" data-i="${i}" value="${esc(p.name)}" placeholder="name, e.g. white poplin shirt" aria-label="name">
         <div class="row"><select class="input" style="height:42px" data-act="p-section" data-i="${i}" aria-label="section">${(secs.includes(p.section) ? secs : [...secs, p.section]).map((s) => `<option ${p.section === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
         <select class="input" style="height:42px" data-act="p-city" data-i="${i}" aria-label="city">${CITIES.map((c) => `<option ${p.city === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>`}
@@ -587,6 +594,7 @@ function viewAdd() {
     <p class="muted small" style="margin:0">${S.multi ? 'lay pieces flat with a hand’s width of space between them, on a plain background. pairs of shoes may come out as two — just delete one.' : 'one item per photo, on a plain background, in daylight.'} the first time, the helpers download once (about 200 mb), so use wi-fi.</p>
     ${rows || '<div class="empty">no photos yet.</div>'}
     <label class="btn ghost full">${I.plus} add more photos<input type="file" accept="image/*" multiple hidden data-act="pick"></label>
+    ${linkBox()}
   </main>
   <div class="bar"><div class="bar-inner"><button class="btn accent full" data-act="save-pending" ${ready && !S.processing ? '' : 'disabled'}>${S.processing ? 'preparing photos…' : `save ${ready} item${ready === 1 ? '' : 's'}`}</button></div></div>${nav('closet')}`;
 }
@@ -775,6 +783,19 @@ function viewCollage(id) {
   </main>
   <div class="bar"><div class="bar-inner"><button class="btn accent full" data-act="c-add">${I.plus} add from my closet</button></div></div>${nav('collages')}`;
 }
+function linkBox() {
+  return `<div class="row"><input class="input" id="link-in" type="url" inputmode="url" placeholder="paste a link from a shop, vinted, depop…" style="height:46px" aria-label="link"><button class="btn dark" type="button" style="height:46px" data-act="add-link">add</button></div>`;
+}
+function sheetAdd() {
+  return `<div class="sheet-bg" data-act="sheet-close"><div class="sheet stack" role="dialog" aria-label="add items" data-stop="1">
+    <div class="between"><h2 class="hand">add to your closet</h2><button class="icon-btn" data-act="sheet-close" aria-label="close">${I.x}</button></div>
+    <label class="btn accent full" data-act="pick-label">${I.camera} photos from your phone<input type="file" accept="image/*" multiple hidden data-act="pick"></label>
+    <span class="muted small" style="text-align:center">or</span>
+    ${linkBox()}
+    <p class="muted small" style="margin:0">the app pulls the photo, name, brand and price from the page. some shops (like zara) block this — then just take a photo.</p>
+  </div></div>`;
+}
+
 function sheetMove() {
   const one = route().name === 'item' ? S.items.find((x) => x.id === route().id) : null;
   const n = one ? 1 : S.selected.size;
@@ -830,6 +851,7 @@ function render() {
   }
   if (S.sheet === 'picker') html += sheetPicker();
   if (S.sheet === 'move') html += sheetMove();
+  if (S.sheet === 'add') html += sheetAdd();
   const y = window.scrollY; const keep = render._last === location.hash;
   app.innerHTML = html;
   if (keep) window.scrollTo(0, y); else window.scrollTo(0, 0);
@@ -841,8 +863,12 @@ function render() {
 // ---------- actions ----------
 async function addFiles(files) {
   const list = [...files]; if (!list.length) return;
+  S.sheet = null;
   for (const f of list) S.pending.push({ file: f, status: 'waiting…', name: '', section: S.section !== 'all' && S.section !== 'favourites' ? S.section : sections()[0], city: S.city === 'all' ? 'milan' : S.city });
   if (route().name !== 'add') go('add'); else render();
+  await processQueue();
+}
+async function processQueue() {
   if (S.processing) return;
   S.processing = true; render();
   for (let qi = 0; qi < S.pending.length; qi++) {
@@ -850,12 +876,13 @@ async function addFiles(files) {
     if (p.status !== 'waiting…') continue;
     try {
       p.status = 'preparing…'; render();
-      const out = await preparePhoto(p.file, (msg) => { const m = msg.match(/(\d+)%/); p.status = msg; p.pct = m ? Number(m[1]) / 100 : null; render(); });
+      const out = await preparePhoto(p.file, (msg) => { const m = msg.match(/(\d+)%/); p.status = msg; p.pct = m ? Number(m[1]) / 100 : null; render(); }, { single: !!p.link });
       const entries = out.map((o, k) => {
         const e = k === 0 ? p : { city: p.city, section: p.section, name: '' };
         const keepSection = e.section, keepName = e.name;
         Object.assign(e, o, { status: 'ready', pct: null, file: null });
         if (!o.section) e.section = keepSection; if (!o.name) e.name = keepName || '';
+        if (e.fixedName) e.name = e.fixedName; if (e.fixedSection) e.section = e.fixedSection;
         return e;
       });
       S.pending.splice(qi + 1, 0, ...entries.slice(1));
@@ -864,6 +891,50 @@ async function addFiles(files) {
   }
   S.processing = false; render();
 }
+// add from a link: a small helper in your supabase reads the page (see supabase/functions/read-link)
+async function readLink(payload) {
+  const { data } = await sb.auth.getSession();
+  const r = await fetch(`${SUPABASE_URL}/functions/v1/read-link`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${data.session?.access_token || SUPABASE_KEY}` }, body: JSON.stringify(payload) });
+  if (r.status === 404) throw new Error('the link reader isn’t set up yet — see the steps in the readme');
+  if (payload.image) { if (!r.ok) throw new Error("couldn't download that photo"); return r.blob(); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "couldn't read that link");
+  return j;
+}
+function guessSection(name) {
+  const n = (name || '').toLowerCase();
+  const rules = [[/pyjama|pajama/, 'pyjamas'], [/\bshorts\b/, 'shorts'], [/jean|denim trouser/, 'jeans'], [/trouser|pant|chino|legging/, 'trousers'], [/skirt/, 'skirts'], [/maxi dress|midi dress|dress/, 'dresses'], [/blazer|jacket|bomber|gilet/, 'jackets'], [/coat|trench|parka/, 'coats'], [/cardigan|jumper|sweater|knit|pullover/, 'knits'], [/shirt|blouse/, 'shirts'], [/sandal|espadrille/, 'sandals'], [/heel|pump|stiletto|slingback/, 'heels'], [/boot|trainer|sneaker|loafer|shoe|mule|ballet|flat/, 'shoes'], [/clutch|evening bag/, 'evening bags'], [/bag|tote|purse|backpack/, 'bags'], [/bra|brief|knicker|thong|bodysuit|lingerie/, 'lingerie'], [/bikini|swim/, 'swimwear'], [/belt|scarf|hat|cap|earring|necklace|sunglasses|glove/, 'accessories'], [/top|tee|t-shirt|tank|cami|vest|bodysuit|corset/, 'tops']];
+  const hit = rules.find(([re]) => re.test(n)); const secs = sections();
+  return hit && secs.includes(hit[1]) ? hit[1] : null;
+}
+async function addLink(raw) {
+  const url = (raw || '').trim(); if (!/^https?:\/\//i.test(url)) { toast('paste the full link, starting with https://'); return; }
+  const p = { link: url, status: 'reading the link…', name: '', section: S.section !== 'all' && S.section !== 'favourites' ? S.section : sections()[0], city: S.city === 'all' ? 'milan' : S.city };
+  S.pending.push(p); S.sheet = null;
+  if (route().name !== 'add') go('add'); else render();
+  try {
+    const info = await readLink({ url });
+    const name = (info.name || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const brand = (info.brand || '').toLowerCase();
+    p.fixedName = brand && name.startsWith(brand + ' ') ? name.slice(brand.length + 1) : name;
+    p.fixedSection = guessSection(name) || null;
+    p.brand = brand || (info.host || '').split('.')[0];
+    p.linkNote = [info.price ? `Original price ${info.currency || ''}${info.price}.` : '', url].filter(Boolean).join(' ');
+    p.images = info.images || []; p.name = p.fixedName; if (p.fixedSection) p.section = p.fixedSection;
+    if (p.images.length > 1) { p.status = 'choose'; render(); return; }
+    if (!p.images.length) throw new Error('no photo on that page — you can add your own after saving');
+    await useLinkImage(p, p.images[0]);
+  } catch (e) { console.error(e); p.status = 'failed'; p.note = e.message; render(); }
+}
+async function useLinkImage(p, src) {
+  p.status = 'downloading the photo…'; render();
+  try {
+    const blob = await readLink({ image: src });
+    p.file = new File([blob], 'link.jpg', { type: blob.type || 'image/jpeg' }); p.status = 'waiting…';
+    await processQueue();
+  } catch (e) { console.error(e); p.status = 'failed'; p.note = e.message; render(); }
+}
+
 async function savePending() {
   const ready = S.pending.filter((p) => p.status === 'ready' && (p.original || p.cut));
   if (!ready.length) return;
@@ -875,7 +946,7 @@ async function savePending() {
       const original_path = p.original ? await upload(`${base}/original.jpg`, p.original) : null;
       const image_path = p.cut ? await upload(`${base}/cutout.${p.cut.type === 'image/webp' ? 'webp' : 'png'}`, p.cut) : null;
       if (p.cut) { try { await upload(`${base}/thumb.webp`, await makeThumb(p.cut)); } catch (e) { console.error(e); } }
-      const row = await must(sb.from('items').insert({ id, name: p.name.trim(), section: p.section, city: p.city, colours: p.colours || [], original_path, image_path }).select().single());
+      const row = await must(sb.from('items').insert({ id, name: p.name.trim(), section: p.section, city: p.city, colours: p.colours || [], original_path, image_path, ...(p.link ? { brand: p.brand || '', notes: p.linkNote || '' } : {}) }).select().single());
       S.items.push(row); saved++;
       S.pending = S.pending.filter((x) => x !== p);
       if (p.preview) URL.revokeObjectURL(p.preview);
@@ -903,6 +974,7 @@ async function replaceMainPhoto(it, file) {
 }
 async function addPhotosTo(it, files, kind) {
   const list = [...files]; if (!list.length) return;
+  S.sheet = null;
   toast('uploading…');
   const paths = [];
   for (const f of list) {
@@ -1008,10 +1080,13 @@ const clickActs = {
   selecting() { S.selecting = !S.selecting; S.selected = new Set(); render(); },
   'pick-item'(el) { const id = el.dataset.id; S.selected.has(id) ? S.selected.delete(id) : S.selected.add(id); render(); },
   'select-all'() {
-    const visible = S.items.filter((i) => i.status !== 'sold' && inCity(i) && (S.section === 'all' || (S.section === 'favourites' ? i.favourite : i.section === S.section)));
+    const visible = S.items.filter((i) => !['sold', 'listed'].includes(i.status) && inCity(i) && (S.section === 'all' || (S.section === 'favourites' ? i.favourite : i.section === S.section)));
     const all = visible.every((i) => S.selected.has(i.id));
     S.selected = all ? new Set() : new Set(visible.map((i) => i.id)); render();
   },
+  'add-sheet'() { S.sheet = 'add'; render(); },
+  async 'add-link'() { const v = $('#link-in')?.value; await addLink(v); },
+  async 'link-img'(el) { const p = S.pending[+el.dataset.i]; if (p) await useLinkImage(p, p.images[+el.dataset.k]); },
   'move-sheet'() { S.sheet = 'move'; render(); },
   async 'move-to'(el) { await moveTo(el.dataset.v); },
   async 'move-new'() { const v = $('#move-new')?.name.value.trim().toLowerCase(); if (v) await moveTo(v); },
@@ -1189,6 +1264,7 @@ document.addEventListener('input', (ev) => {
   else if (act === 'c-name') { const c = S.collages.find((x) => x.id === route().id); c.name = el.value; debounce('c-' + c.id, () => saveCollage(c)); }
 });
 
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.id === 'link-in') { ev.preventDefault(); addLink(ev.target.value); } });
 document.addEventListener('submit', async (ev) => {
   const f = ev.target; ev.preventDefault();
   try {
