@@ -77,6 +77,19 @@ const S = {
   sheet: null,
 };
 const urlCache = new Map();
+const URL_TTL = 60 * 60 * 24 * 7; // signed links last a week; reused so photos stay in the phone's cache
+const missing = new Set();
+try {
+  const saved = JSON.parse(localStorage.getItem('mc.urls') || '{}'); const now = Date.now();
+  for (const [p, v] of Object.entries(saved)) if (v.exp > now + 3600e3) urlCache.set(p, v.url);
+} catch { /* ignore */ }
+function persistUrls() {
+  try {
+    const exp = Date.now() + (URL_TTL - 3600) * 1000; const old = JSON.parse(localStorage.getItem('mc.urls') || '{}');
+    for (const [p, u] of urlCache) if (!old[p] || old[p].url !== u) old[p] = { url: u, exp };
+    localStorage.setItem('mc.urls', JSON.stringify(old));
+  } catch { /* storage full: fine */ }
+}
 
 // ---------- helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -111,24 +124,60 @@ async function must(p) {
 
 // ---------- photos ----------
 async function signedUrls(paths) {
-  const need = [...new Set(paths.filter((p) => p && !urlCache.has(p)))];
+  const need = [...new Set(paths.filter((p) => p && !urlCache.has(p) && !missing.has(p)))];
   if (!need.length) return;
   for (let i = 0; i < need.length; i += 100) {
     const chunk = need.slice(i, i + 100);
-    const { data, error } = await sb.storage.from(BUCKET).createSignedUrls(chunk, 60 * 60 * 24 * 6);
+    const { data, error } = await sb.storage.from(BUCKET).createSignedUrls(chunk, URL_TTL);
     if (error) { console.error(error); continue; }
-    for (const d of data) if (d.signedUrl) urlCache.set(d.path, d.signedUrl);
+    for (const d of data) { if (d.signedUrl && !d.error) urlCache.set(d.path, d.signedUrl); else if (d.path) missing.add(d.path); }
   }
+  persistUrls();
 }
 async function hydrateImages() {
   const imgs = [...document.querySelectorAll('img[data-path]')];
   await signedUrls(imgs.map((i) => i.dataset.path));
-  for (const img of imgs) { const u = urlCache.get(img.dataset.path); if (u && img.src !== u) img.src = u; }
+  const fallbacks = imgs.filter((i) => !urlCache.has(i.dataset.path) && i.dataset.fallback);
+  if (fallbacks.length) await signedUrls(fallbacks.map((i) => i.dataset.fallback));
+  for (const img of imgs) {
+    const u = urlCache.get(img.dataset.path) || (img.dataset.fallback && urlCache.get(img.dataset.fallback));
+    if (u && img.src !== u) img.src = u;
+    if (img.dataset.fallback) img.onerror = () => { const f = urlCache.get(img.dataset.fallback); if (f && img.src !== f) img.src = f; };
+    if (img.dataset.fallback && missing.has(img.dataset.path)) queueThumb(img.dataset.path, img.dataset.fallback);
+  }
+}
+// quietly make thumbnails for older items that don't have one yet
+const thumbQueue = []; let thumbBusy = false; const thumbTried = new Set();
+function queueThumb(path, from) {
+  if (thumbTried.has(path)) return; thumbTried.add(path); thumbQueue.push([path, from]);
+  if (!thumbBusy) runThumbs();
+}
+async function runThumbs() {
+  thumbBusy = true;
+  while (thumbQueue.length) {
+    const [path, from] = thumbQueue.shift();
+    try {
+      const u = urlCache.get(from); if (!u) continue;
+      const blob = await (await fetch(u)).blob();
+      await upload(path, await makeThumb(blob)); missing.delete(path);
+    } catch (e) { console.error(e); }
+  }
+  thumbBusy = false;
 }
 const pic = (path, alt = '', cls = '') => path
   ? `<img data-path="${esc(path)}" alt="${esc(alt)}" class="${cls}" loading="lazy">`
   : `<span class="muted small">no photo</span>`;
 const itemPic = (it) => it.image_path ? pic(it.image_path, it.name) : pic(it.original_path, it.name, 'photo');
+const thumbPath = (it) => (it.image_path ? it.image_path.replace(/[^/]+$/, 'thumb.webp') : null);
+// small picture for grids and lists; falls back to the full cut-out if there's no thumbnail yet
+const itemThumb = (it) => it.image_path
+  ? `<img data-path="${esc(thumbPath(it))}" data-fallback="${esc(it.image_path)}" alt="${esc(it.name)}" loading="lazy">`
+  : pic(it.original_path, it.name, 'photo');
+async function makeThumb(blob) {
+  const c = canvasFrom(await loadImage(blob), 360);
+  const webp = await toBlob(c, 'image/webp', 0.82);
+  return webp && webp.type === 'image/webp' ? webp : toBlob(c, 'image/png');
+}
 
 async function upload(path, blob) {
   await must(sb.storage.from(BUCKET).upload(path, blob, { upsert: true, contentType: blob.type || 'image/jpeg', cacheControl: '31536000' }));
@@ -399,7 +448,7 @@ function viewLogin() {
 
 function tile(it, small) {
   return `<div class="tile">
-    <a href="#/item/${it.id}" class="pic">${itemPic(it)}</a>
+    <a href="#/item/${it.id}" class="pic">${itemThumb(it)}</a>
     ${S.city === 'all' ? `<span class="badge">${it.city === 'london' ? 'ldn' : 'mil'}</span>` : ''}
     <button class="heart" data-act="fav" data-id="${it.id}" aria-label="${it.favourite ? 'remove from' : 'add to'} favourites" aria-pressed="${it.favourite}">${I.heart(it.favourite)}</button>
     <a href="#/item/${it.id}" class="label"${small ? '' : ' style="font-size:15px"'}>${esc(it.name || 'untitled')}</a>
@@ -537,7 +586,7 @@ function viewItem(id) {
 
 function viewSell() {
   const groups = [['to_sell', 'to sell'], ['listed', 'listed'], ['sold', 'sold']];
-  const row = (it) => `<a href="#/item/${it.id}" class="list-row"><div class="thumb">${itemPic(it)}</div>
+  const row = (it) => `<a href="#/item/${it.id}" class="list-row"><div class="thumb">${itemThumb(it)}</div>
     <div style="flex:1;min-width:0"><div style="font-weight:600">${esc(it.name || 'untitled')}</div><div class="muted small">${esc(it.city)}${it.size ? ' · size ' + esc(it.size) : ''} · ${it.status === 'sold' ? 'sold ' + money(it.sold_price) : money(it.price)}</div></div>
     <span class="pill ${it.status === 'sold' ? 'dark' : ''}">${it.status === 'to_sell' ? listingReady(it).join(' of ') : it.status === 'listed' ? (it.listed_on || []).join(' & ') || 'listed' : 'sold'}</span></a>`;
   const ready = S.items.filter((i) => i.status === 'to_sell').length;
@@ -645,7 +694,7 @@ function sheetPicker() {
   return `<div class="sheet-bg" data-act="sheet-close"><div class="sheet stack" role="dialog" aria-label="choose pieces" data-stop="1">
     <div class="between"><h2 class="hand">pick pieces</h2><button class="icon-btn" data-act="sheet-close" aria-label="close">${I.x}</button></div>
     <div class="seg" role="group" aria-label="city">${['london', 'milan', 'all'].map((c) => `<button class="${S.city === c ? 'on' : ''}" data-act="city" data-v="${c}">${c}</button>`).join('')}</div>
-    <div class="grid3">${list.map((it) => `<button class="tile" style="border:none;background:none;padding:0;text-align:left" data-act="c-pick" data-id="${it.id}"><span class="pic" style="width:100%">${itemPic(it)}</span><span class="label">${esc(it.name || 'untitled')}</span></button>`).join('') || '<div class="empty">no items here.</div>'}</div>
+    <div class="grid3">${list.map((it) => `<button class="tile" style="border:none;background:none;padding:0;text-align:left" data-act="c-pick" data-id="${it.id}"><span class="pic" style="width:100%">${itemThumb(it)}</span><span class="label">${esc(it.name || 'untitled')}</span></button>`).join('') || '<div class="empty">no items here.</div>'}</div>
   </div></div>`;
 }
 
@@ -727,6 +776,7 @@ async function savePending() {
       const id = crypto.randomUUID(); const base = `${uid()}/items/${id}`;
       const original_path = p.original ? await upload(`${base}/original.jpg`, p.original) : null;
       const image_path = p.cut ? await upload(`${base}/cutout.${p.cut.type === 'image/webp' ? 'webp' : 'png'}`, p.cut) : null;
+      if (p.cut) { try { await upload(`${base}/thumb.webp`, await makeThumb(p.cut)); } catch (e) { console.error(e); } }
       const row = await must(sb.from('items').insert({ id, name: p.name.trim(), section: p.section, city: p.city, colours: p.colours || [], original_path, image_path }).select().single());
       S.items.push(row); saved++;
       S.pending = S.pending.filter((x) => x !== p);
@@ -780,6 +830,8 @@ async function importBatch(file) {
       const row = { id };
       for (const k of allowed) if (it[k] !== undefined && it[k] !== null && it[k] !== '') row[k] = it[k];
       if (cut) row.image_path = await upload(`${base}/cutout.${cut.type === 'image/png' ? 'png' : 'webp'}`, cut);
+      const thumb = await blobOf(it.thumb, 'image/webp');
+      if (cut) { try { await upload(`${base}/thumb.webp`, thumb || await makeThumb(cut)); } catch (e) { console.error(e); } }
       if (orig) row.original_path = await upload(`${base}/original.jpg`, orig);
       if (label) row.label_path = await upload(`${base}/label.jpg`, label);
       const saved = await must(sb.from('items').insert(row).select().single());
