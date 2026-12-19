@@ -7,6 +7,7 @@ const SUPABASE_KEY = 'sb_publishable_62jzgP7_vYQ4JTMph9vOlw_m_KV01ty';
 const BUCKET = 'closet';
 const BG_REMOVAL_URL = 'https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm';
 const JSZIP_URL = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';
+const CLIP_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 
@@ -23,6 +24,20 @@ const COLOURS = {
   yellow: '#f2d94e', silver: '#c0c0c0', gold: '#c9a54a'
 };
 const SOURCES = ['shops', 'vinted', 'depop', 'vintage'];
+// what the sorting helper can recognise: [what to look for, section, word used in the name]
+const TYPES = [
+  ['a t-shirt', 'tops', 'tee'], ['a tank top', 'tops', 'tank top'], ['a halter neck top', 'tops', 'halter top'], ['a corset top', 'tops', 'corset top'],
+  ['a bodysuit', 'tops', 'bodysuit'], ['a blouse', 'shirts', 'blouse'], ['a button-up shirt', 'shirts', 'shirt'],
+  ['a knitted sweater', 'knits', 'jumper'], ['a cardigan', 'knits', 'cardigan'], ['a sweatshirt or hoodie', 'knits', 'sweatshirt'],
+  ['a pair of trousers', 'trousers', 'trousers'], ['a pair of shorts', 'trousers', 'shorts'], ['a pair of jeans', 'jeans', 'jeans'],
+  ['a skirt', 'skirts', 'skirt'], ['a mini skirt', 'skirts', 'mini skirt'], ['a dress', 'dresses', 'dress'], ['a jumpsuit', 'dresses', 'jumpsuit'],
+  ['a coat', 'coats', 'coat'], ['a jacket', 'coats', 'jacket'], ['a blazer', 'coats', 'blazer'], ['a leather jacket', 'coats', 'leather jacket'],
+  ['a pair of sneakers', 'shoes', 'trainers'], ['a pair of high heels', 'shoes', 'heels'], ['a pair of mules', 'shoes', 'mules'],
+  ['a pair of boots', 'shoes', 'boots'], ['a pair of sandals', 'shoes', 'sandals'], ['a pair of ballet flats', 'shoes', 'ballet flats'], ['a pair of loafers', 'shoes', 'loafers'],
+  ['a handbag', 'bags', 'bag'], ['a tote bag', 'bags', 'tote'], ['a shoulder bag', 'bags', 'shoulder bag'],
+  ['a belt', 'accessories', 'belt'], ['a scarf', 'accessories', 'scarf'], ['a hat', 'accessories', 'hat'], ['a pair of sunglasses', 'accessories', 'sunglasses'],
+  ['a piece of jewellery', 'accessories', 'jewellery'], ['a swimsuit or bikini', 'swimwear', 'swimsuit'], ['lingerie', 'lingerie', 'lingerie'],
+];
 const REGIONS = ['italy', 'uk', 'us'];
 
 // ---------- icons ----------
@@ -55,6 +70,8 @@ const S = {
   pending: [],            // items being added
   processing: false,
   autoCut: localStorage.getItem('mc.autoCut') !== 'off',
+  autoSort: localStorage.getItem('mc.autoSort') !== 'off',
+  multi: false,
   searchFilter: 'all',
   selPiece: null,
   sheet: null,
@@ -212,32 +229,130 @@ async function cutOut(blob, onProgress) {
   });
 }
 
-// prepare one photo: original (jpeg) + cut-out + colours
+// split a cut-out that holds several separate pieces (laid apart on a bed or floor)
+function components(c) {
+  const w = c.width, h = c.height, g = 4, gw = Math.ceil(w / g), gh = Math.ceil(h / g);
+  const d = c.getContext('2d').getImageData(0, 0, w, h).data;
+  const on = new Uint8Array(gw * gh), lab = new Int32Array(gw * gh);
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+    const px = Math.min(w - 1, x * g + 2), py = Math.min(h - 1, y * g + 2);
+    on[y * gw + x] = d[(py * w + px) * 4 + 3] > 40 ? 1 : 0;
+  }
+  const comps = []; let total = 0;
+  for (let i = 0; i < on.length; i++) {
+    if (!on[i] || lab[i]) continue;
+    const id = comps.length + 1; const stack = [i]; lab[i] = id;
+    let n = 0, x0 = gw, y0 = gh, x1 = 0, y1 = 0;
+    while (stack.length) {
+      const j = stack.pop(); n++; const x = j % gw, y = (j / gw) | 0;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= gw || ny >= gh) continue;
+        const k = ny * gw + nx; if (on[k] && !lab[k]) { lab[k] = id; stack.push(k); }
+      }
+    }
+    comps.push({ id, n, x0, y0, x1, y1 }); total += n;
+  }
+  const big = comps.filter((cp) => cp.n >= Math.max(40, total * 0.05));
+  big.sort((a, b) => (Math.abs(a.y0 - b.y0) > gh * 0.15 ? a.y0 - b.y0 : a.x0 - b.x0));
+  return { comps: big, lab, gw, gh, g };
+}
+function maskComponent(c, info, cp) {
+  const { lab, gw, gh, g } = info; const pad = 2;
+  const cx0 = Math.max(0, cp.x0 - pad), cy0 = Math.max(0, cp.y0 - pad), cx1 = Math.min(gw - 1, cp.x1 + pad), cy1 = Math.min(gh - 1, cp.y1 + pad);
+  const x0 = cx0 * g, y0 = cy0 * g, w = Math.min(c.width, (cx1 + 1) * g) - x0, h = Math.min(c.height, (cy1 + 1) * g) - y0;
+  const out = document.createElement('canvas'); out.width = w; out.height = h;
+  const ctx = out.getContext('2d'); ctx.drawImage(c, x0, y0, w, h, 0, 0, w, h);
+  const im = ctx.getImageData(0, 0, w, h); const d = im.data;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const gx = ((x0 + x) / g) | 0, gy = ((y0 + y) / g) | 0; let mine = false;
+    for (let dy = -1; dy <= 1 && !mine; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const nx = gx + dx, ny = gy + dy;
+      if (nx >= 0 && ny >= 0 && nx < gw && ny < gh && lab[ny * gw + nx] === cp.id) { mine = true; break; }
+    }
+    if (!mine) d[(y * w + x) * 4 + 3] = 0;
+  }
+  ctx.putImageData(im, 0, 0);
+  return { canvas: out, box: [x0 / c.width, y0 / c.height, w / c.width, h / c.height] };
+}
+function cropRel(c, [rx, ry, rw, rh]) {
+  const out = document.createElement('canvas'); out.width = Math.max(1, Math.round(rw * c.width)); out.height = Math.max(1, Math.round(rh * c.height));
+  out.getContext('2d').drawImage(c, rx * c.width, ry * c.height, rw * c.width, rh * c.height, 0, 0, out.width, out.height);
+  return out;
+}
+
+// sorting helper: recognises the type of piece on the phone itself (downloaded once, then kept)
+let clipPromise = null;
+function getClassifier(onProgress) {
+  if (!clipPromise) clipPromise = (async () => {
+    const { pipeline, env } = await import(CLIP_URL);
+    env.allowLocalModels = false;
+    const files = {};
+    return pipeline('zero-shot-image-classification', 'Xenova/clip-vit-base-patch32', {
+      dtype: 'q8',
+      progress_callback: (p) => {
+        if (p.status === 'progress' && p.total) {
+          files[p.file] = [p.loaded, p.total]; const v = Object.values(files);
+          onProgress?.(v.reduce((a, x) => a + x[0], 0) / v.reduce((a, x) => a + x[1], 0));
+        }
+      },
+    });
+  })().catch((e) => { clipPromise = null; throw e; });
+  return clipPromise;
+}
+async function guessType(c, onStep) {
+  try {
+    const clf = await getClassifier((p) => onStep?.(`getting the sorting helper ready (first time only) ${Math.round(p * 100)}%`));
+    onStep?.('recognising…');
+    const flat = document.createElement('canvas'); const k = Math.min(1, 448 / Math.max(c.width, c.height));
+    flat.width = Math.round(c.width * k); flat.height = Math.round(c.height * k);
+    const ctx = flat.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, flat.width, flat.height); ctx.drawImage(c, 0, 0, flat.width, flat.height);
+    const url = URL.createObjectURL(await toBlob(flat, 'image/jpeg', 0.9));
+    const out = await clf(url, TYPES.map((t) => t[0]), { hypothesis_template: 'a product photo of {}' });
+    URL.revokeObjectURL(url);
+    const top = [...out].sort((a, b) => b.score - a.score)[0];
+    return TYPES.find((t) => t[0] === top.label) || null;
+  } catch (e) { console.error(e); return null; }
+}
+
+// prepare one photo: original (jpeg) + cut-out + colours + a guessed section and name.
+// with "several items in each photo" on, returns one entry per separate piece.
 async function preparePhoto(file, onStep) {
   const img = await loadImage(file);
   const big = canvasFrom(img, 1600);
-  const original = await toBlob(big, 'image/jpeg', 0.82);
-  let cut = null; let note = '';
+  let pieces = []; let note = '';
   if (hasAlpha(big)) {
-    cut = trim(canvasFrom(img, 1000));
+    pieces = [{ cut: trim(canvasFrom(img, 1000)), orig: big }];
   } else if (S.autoCut) {
     try {
       onStep?.('cutting out…');
       const small = canvasFrom(img, 1024);
-      const input = await toBlob(small, 'image/jpeg', 0.9);
-      const pngBlob = await cutOut(input, (p) => onStep?.(`getting ready (first time only) ${Math.round(p * 100)}%`));
-      cut = trim(canvasFrom(await loadImage(pngBlob), 1000));
+      const pngBlob = await cutOut(await toBlob(small, 'image/jpeg', 0.9), (p) => onStep?.(`getting the cut-out helper ready (first time only) ${Math.round(p * 100)}%`));
+      const full = document.createElement('canvas'); full.width = small.width; full.height = small.height;
+      full.getContext('2d').drawImage(await loadImage(pngBlob), 0, 0, full.width, full.height);
+      const info = S.multi ? components(full) : null;
+      if (info && info.comps.length > 1) {
+        pieces = info.comps.map((cp) => { const m = maskComponent(full, info, cp); return { cut: trim(m.canvas), orig: cropRel(big, m.box) }; });
+      } else pieces = [{ cut: trim(full), orig: big }];
     } catch (e) {
       console.error(e); note = "couldn't cut this one out — the original photo is used";
+      pieces = [{ cut: null, orig: big }];
     }
+  } else pieces = [{ cut: null, orig: big }];
+
+  const out = [];
+  for (const pc of pieces) {
+    const colours = detectColours(pc.cut || pc.orig, !!pc.cut);
+    const guess = S.autoSort ? await guessType(pc.cut || pc.orig, onStep) : null;
+    const cutBlob = pc.cut ? await encodeCutout(pc.cut) : null;
+    const original = await toBlob(pc.orig, 'image/jpeg', 0.82);
+    out.push({
+      original, cut: cutBlob, colours, note,
+      section: guess?.[1], name: guess ? `${colours[0] ? colours[0] + ' ' : ''}${guess[2]}` : '',
+      preview: URL.createObjectURL(cutBlob || original),
+    });
   }
-  const colourSrc = cut || big;
-  const colours = detectColours(colourSrc, !!cut);
-  const cutBlob = cut ? await encodeCutout(cut) : null;
-  return {
-    original, cut: cutBlob, colours, note,
-    preview: URL.createObjectURL(cutBlob || original),
-  };
+  return out;
 }
 
 // ---------- data ----------
@@ -339,7 +454,7 @@ function viewAdd() {
       <div class="stack" style="gap:8px;flex:1;min-width:0">
         ${p.status !== 'ready' ? `<span class="muted small">${esc(p.status)}</span>${p.pct != null ? `<div class="progress"><div style="width:${Math.round(p.pct * 100)}%"></div></div>` : ''}` : `
         <input class="input" style="height:42px" data-act="p-name" data-i="${i}" value="${esc(p.name)}" placeholder="name, e.g. white poplin shirt" aria-label="name">
-        <div class="row"><select class="input" style="height:42px" data-act="p-section" data-i="${i}" aria-label="section">${secs.map((s) => `<option ${p.section === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
+        <div class="row"><select class="input" style="height:42px" data-act="p-section" data-i="${i}" aria-label="section">${(secs.includes(p.section) ? secs : [...secs, p.section]).map((s) => `<option ${p.section === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
         <select class="input" style="height:42px" data-act="p-city" data-i="${i}" aria-label="city">${CITIES.map((c) => `<option ${p.city === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>`}
         ${p.note ? `<span class="small" style="color:var(--red)">${esc(p.note)}</span>` : ''}
       </div>
@@ -350,8 +465,12 @@ function viewAdd() {
   const ready = S.pending.filter((p) => p.status === 'ready').length;
   return `<main class="screen has-bar stack">
     <div class="between"><a href="#/closet" class="icon-btn" aria-label="back">${I.back}</a><h1 class="hand" style="font-size:26px">add items</h1><span style="width:44px"></span></div>
-    <label class="row card" style="justify-content:space-between"><span>cut out backgrounds automatically</span><input type="checkbox" data-act="autocut" ${S.autoCut ? 'checked' : ''} style="width:22px;height:22px"></label>
-    <p class="muted small" style="margin:0">tip: one item per photo, on a plain background, in daylight. the first cut-out downloads a helper (about 40 mb), so use wi-fi.</p>
+    <div class="card stack" style="gap:0;padding:4px 16px">
+      <label class="between" style="min-height:48px"><span>cut out backgrounds</span><input type="checkbox" data-act="autocut" ${S.autoCut ? 'checked' : ''} style="width:22px;height:22px"></label>
+      <label class="between" style="min-height:48px;border-top:1px solid var(--line)"><span>sort and name automatically</span><input type="checkbox" data-act="autosort" ${S.autoSort ? 'checked' : ''} style="width:22px;height:22px"></label>
+      <label class="between" style="min-height:48px;border-top:1px solid var(--line)"><span>several items in each photo</span><input type="checkbox" data-act="multi" ${S.multi ? 'checked' : ''} style="width:22px;height:22px"></label>
+    </div>
+    <p class="muted small" style="margin:0">${S.multi ? 'lay pieces flat with a hand’s width of space between them, on a plain background. pairs of shoes may come out as two — just delete one.' : 'one item per photo, on a plain background, in daylight.'} the first time, the helpers download once (about 200 mb), so use wi-fi.</p>
     ${rows || '<div class="empty">no photos yet.</div>'}
     <label class="btn ghost full">${I.plus} add more photos<input type="file" accept="image/*" multiple hidden data-act="pick"></label>
   </main>
@@ -434,7 +553,7 @@ function viewWishlist() {
   const card = (w) => {
     const good = w.good_price != null && w.current_price != null && Number(w.current_price) <= Number(w.good_price);
     const status = good ? '<span class="pill accent">good price now</span>' : w.last_checked ? '<span class="pill">watching</span>' : '<span class="pill">not checked yet</span>';
-    const box = (k, label) => `<label style="background:${k === 'good_price' ? '#DDE4EE' : 'var(--tile)'};border-radius:10px;padding:6px 10px;display:flex;flex-direction:column;gap:2px"><span class="small muted">${label}</span><input type="text" inputmode="decimal" data-num="1" value="${esc(w[k] ?? '')}" placeholder="—" data-act="w-field" data-id="${w.id}" data-k="${k}" style="border:none;background:transparent;font-size:16px;font-weight:600;padding:0;width:100%"></label>`;
+    const box = (k, label) => `<label style="background:${k === 'good_price' ? '#E8ECF3' : 'var(--tile)'};border-radius:10px;padding:6px 10px;display:flex;flex-direction:column;gap:2px"><span class="small muted">${label}</span><input type="text" inputmode="decimal" data-num="1" value="${esc(w[k] ?? '')}" placeholder="—" data-act="w-field" data-id="${w.id}" data-k="${k}" style="border:none;background:transparent;font-size:16px;font-weight:600;padding:0;width:100%"></label>`;
     return `<div class="card stack" style="gap:10px">
       <div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0" class="stack">
         <input value="${esc(w.name)}" placeholder="what is it?" data-act="w-field" data-id="${w.id}" data-k="name" style="border:none;background:transparent;font-weight:600;font-size:17px;padding:0" aria-label="name">
@@ -535,6 +654,9 @@ function viewMore() {
   return `<main class="screen stack">
     <div class="between"><a href="#/closet" class="icon-btn" aria-label="back">${I.back}</a><h1 class="hand" style="font-size:26px">settings</h1><span style="width:44px"></span></div>
     <div class="card stack" style="gap:6px"><b>your closet</b><span class="muted small">${counts}</span><span class="muted small">signed in as ${esc(S.user?.email)}</span></div>
+    <div class="card stack"><b>import from claude</b><span class="muted small">open a batch file claude prepared for you (a .zip) and every item in it is added to your closet.</span>
+      <label class="btn dark full">choose batch file<input type="file" accept=".zip,application/zip" hidden data-act="import"></label>
+      ${S.importing ? `<span class="small muted">${esc(S.importing)}</span>` : ''}</div>
     <div class="card stack"><b>backup</b><span class="muted small">download everything to keep a copy on your phone or computer.</span>
       <button class="btn full" data-act="export-json">download my data (file)</button>
       <button class="btn full" data-act="export-photos">download all photos (zip)</button></div>
@@ -576,12 +698,20 @@ async function addFiles(files) {
   if (route().name !== 'add') go('add'); else render();
   if (S.processing) return;
   S.processing = true; render();
-  for (const p of S.pending) {
+  for (let qi = 0; qi < S.pending.length; qi++) {
+    const p = S.pending[qi];
     if (p.status !== 'waiting…') continue;
     try {
       p.status = 'preparing…'; render();
       const out = await preparePhoto(p.file, (msg) => { const m = msg.match(/(\d+)%/); p.status = msg; p.pct = m ? Number(m[1]) / 100 : null; render(); });
-      Object.assign(p, out, { status: 'ready', pct: null });
+      const entries = out.map((o, k) => {
+        const e = k === 0 ? p : { city: p.city, section: p.section, name: '' };
+        const keepSection = e.section, keepName = e.name;
+        Object.assign(e, o, { status: 'ready', pct: null, file: null });
+        if (!o.section) e.section = keepSection; if (!o.name) e.name = keepName || '';
+        return e;
+      });
+      S.pending.splice(qi + 1, 0, ...entries.slice(1));
     } catch (e) { console.error(e); p.status = 'ready'; p.note = "couldn't read this photo"; }
     render();
   }
@@ -627,6 +757,38 @@ function listingText(it) {
     it.brand && `brand: ${it.brand}`, it.size && `size: ${it.size}`, it.fabric && `fabric: ${it.fabric}`,
     it.colours?.length && `colour: ${it.colours.join(', ')}`, it.condition && `condition: ${it.condition}`].filter((x) => x !== false && x !== undefined && x !== null);
   return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+// import a batch prepared by claude: a zip with items.json plus the photos it names
+async function importBatch(file) {
+  const { default: JSZip } = await import(JSZIP_URL);
+  const zip = await JSZip.loadAsync(file);
+  const manifest = zip.file('items.json'); if (!manifest) { toast("that file isn't a closet batch"); return; }
+  const list = JSON.parse(await manifest.async('string')).items || [];
+  const existing = new Set(S.settings?.data?.imported || []);
+  let done = 0, skipped = 0;
+  const allowed = ['name', 'section', 'city', 'colours', 'category', 'brand', 'size', 'fabric', 'condition', 'notes', 'favourite', 'status', 'price'];
+  for (const it of list) {
+    if (it.key && existing.has(it.key)) { skipped++; continue; }
+    S.importing = `adding ${done + 1} of ${list.length}…`; render();
+    try {
+      const id = crypto.randomUUID(); const base = `${uid()}/items/${id}`;
+      const blobOf = async (name, type) => { const f = name && zip.file(name); return f ? new Blob([await f.async('arraybuffer')], { type }) : null; };
+      const cut = await blobOf(it.cutout, it.cutout?.endsWith('.png') ? 'image/png' : 'image/webp');
+      const orig = await blobOf(it.original, 'image/jpeg');
+      const label = await blobOf(it.label, 'image/jpeg');
+      const row = { id };
+      for (const k of allowed) if (it[k] !== undefined && it[k] !== null && it[k] !== '') row[k] = it[k];
+      if (cut) row.image_path = await upload(`${base}/cutout.${cut.type === 'image/png' ? 'png' : 'webp'}`, cut);
+      if (orig) row.original_path = await upload(`${base}/original.jpg`, orig);
+      if (label) row.label_path = await upload(`${base}/label.jpg`, label);
+      const saved = await must(sb.from('items').insert(row).select().single());
+      S.items.push(saved); done++; if (it.key) existing.add(it.key);
+    } catch (e) { console.error(e); }
+  }
+  await saveSettings({ data: { ...(S.settings.data || {}), imported: [...existing] }, section_order: sections() });
+  S.importing = `added ${done} item${done === 1 ? '' : 's'}${skipped ? ` (${skipped} were already in your closet)` : ''}.`;
+  toast(S.importing); render();
 }
 
 function download(name, blob) {
@@ -738,6 +900,8 @@ document.addEventListener('change', async (ev) => {
   try {
     if (act === 'pick') { await addFiles(el.files); el.value = ''; }
     else if (act === 'autocut') { S.autoCut = el.checked; localStorage.setItem('mc.autoCut', el.checked ? 'on' : 'off'); }
+    else if (act === 'autosort') { S.autoSort = el.checked; localStorage.setItem('mc.autoSort', el.checked ? 'on' : 'off'); }
+    else if (act === 'multi') { S.multi = el.checked; render(); }
     else if (act === 'p-section') S.pending[+el.dataset.i].section = el.value;
     else if (act === 'p-city') S.pending[+el.dataset.i].city = el.value;
     else if (act === 'colour-add' && el.value) { const it = S.items.find((x) => x.id === route().id); if (!it.colours.includes(el.value)) await saveItem(it, { colours: [...it.colours, el.value] }); render(); }
@@ -745,6 +909,7 @@ document.addEventListener('change', async (ev) => {
     else if (act === 'label' || act === 'extras') { const it = S.items.find((x) => x.id === route().id); await addPhotosTo(it, el.files, act === 'label' ? 'label' : 'extra'); el.value = ''; }
     else if (act === 'ds-photos') { for (const f of el.files) S.draftSearch.files.push({ file: f, url: URL.createObjectURL(f) }); el.value = ''; render(); }
     else if (act === 'ds-keep') S.draftSearch.keep_watching = el.checked;
+    else if (act === 'import') { const f = el.files[0]; el.value = ''; if (f) await importBatch(f); }
   } catch (e) { console.error(e); }
 });
 
