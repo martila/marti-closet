@@ -70,6 +70,12 @@ jobs:
             const m = html.match(/<meta[^>]+property=["']og:image(?::secure_url)?["'][^>]+content=["']([^"']+)/i) || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
             if (!m) return null; try { return new URL(m[1].replace(/&amp;/g, '&'), base).href; } catch { return null; }
           };
+          export function findWasPrice(html) {
+            const m = html.match(/"compare_at_price"\s*:\s*"?(\d+(?:\.\d+)?)"?/) || html.match(/"compareAtPrice"\s*:\s*\{?[^}]*?"amount"\s*:\s*"?(\d+(?:\.\d+)?)/) || html.match(/"(?:highPrice|listPrice|originalPrice|regularPrice)"\s*:\s*"?(\d+(?:[.,]\d{1,2})?)"?/);
+            if (!m) return null; let n = num(m[1]);
+            if (n && /"compare_at_price"\s*:\s*\d{4,}/.test(m[0]) && !m[1].includes('.')) n = n / 100; // shopify sends cents
+            return n;
+          }
           const titleOf = (html) => (html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)/i) || html.match(/<title>([^<]+)/i) || [])[1]?.trim();
 
           async function db(path, opts = {}) {
@@ -105,15 +111,19 @@ jobs:
                 Object.assign(patch, { current_price: price, history: history.slice(-60) });
                 if (found.currency && SYM[found.currency]) patch.currency = SYM[found.currency];
                 const prices = [...history.filter((h) => h.price).map((h) => h.price), ...(prev ? [prev] : [])];
-                if (w.usual_price == null) patch.usual_price = Math.max(...prices);
+                const was = findWasPrice(html);
+                const usual = Math.max(...prices, was && was > price ? was : 0, w.usual_price != null ? Number(w.usual_price) : 0);
+                if (usual !== Number(w.usual_price)) patch.usual_price = usual;
+                // good price: yours if you set one, otherwise 20% below the usual price
+                if (w.good_price == null) patch.good_price = Math.round(usual * 0.8);
                 if (!w.name) { const t = titleOf(html); if (t) patch.name = t.slice(0, 80).toLowerCase(); }
                 if (!w.image_path) { const img = imageOf(html, w.url); if (img) patch.image_path = img; }
                 const cur = patch.currency || w.currency || '€';
                 const name = patch.name || w.name || 'wishlist item';
-                const good = w.good_price != null ? Number(w.good_price) : null;
+                const good = w.good_price != null ? Number(w.good_price) : patch.good_price;
                 if (good != null && price <= good && (prev == null || prev > good)) {
-                  await notify(`good price: ${name}`, `now ${cur}${price} (your good price is ${cur}${good})`, w.url);
-                } else if (good == null && prev != null && price < prev * 0.9) {
+                  await notify(`good price: ${name}`, `now ${cur}${price}, usually ${cur}${usual} (good price: ${cur}${good})`, w.url);
+                } else if (prev != null && price <= prev * 0.9) {
                   await notify(`price drop: ${name}`, `now ${cur}${price}, was ${cur}${prev}`, w.url);
                 }
                 console.log(name, price);
