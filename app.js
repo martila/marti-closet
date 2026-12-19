@@ -49,7 +49,7 @@ const I = {
   collage: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="7" height="9" rx="1.5"/><rect x="13" y="4" width="7" height="5" rx="1.5"/><rect x="13" y="11" width="7" height="9" rx="1.5"/><rect x="4" y="15" width="7" height="5" rx="1.5"/></svg>',
   tag: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg>',
   search: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>',
-  gear: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>',
+  gear: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
   pin: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2"/></svg>',
   camera: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
   up: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>',
@@ -58,7 +58,7 @@ const I = {
   list: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
   link: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>'
 };
-const BUBBLE_TAIL = '<svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true"><path d="M0 0 C1 7 6 12 16 14 C9 14.5 3 12.5 0 9 Z" fill="#E5E5EA"/></svg>';
+const BUBBLE_TAIL = '<svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true"><path d="M0 0 C1 7 6 12 16 14 C9 14.5 3 12.5 0 9 Z" fill="#D6E6F5"/></svg>';
 
 // ---------- state ----------
 const S = {
@@ -446,13 +446,9 @@ function viewLogin() {
   </main>`;
 }
 
-function tile(it, small) {
-  return `<div class="tile">
-    <a href="#/item/${it.id}" class="pic">${itemThumb(it)}</a>
-    ${S.city === 'all' ? `<span class="badge">${it.city === 'london' ? 'ldn' : 'mil'}</span>` : ''}
-    <button class="heart" data-act="fav" data-id="${it.id}" aria-label="${it.favourite ? 'remove from' : 'add to'} favourites" aria-pressed="${it.favourite}">${I.heart(it.favourite)}</button>
-    <a href="#/item/${it.id}" class="label"${small ? '' : ' style="font-size:15px"'}>${esc(it.name || 'untitled')}</a>
-  </div>`;
+function tile(it) {
+  // clean grid: just the picture; name, favourite and city live on the item page
+  return `<a href="#/item/${it.id}" class="tile" aria-label="${esc(it.name || 'untitled')}"><span class="pic">${itemThumb(it)}</span></a>`;
 }
 
 function viewCloset() {
@@ -474,7 +470,7 @@ function viewCloset() {
   } else if (S.section === 'all') {
     body = secs.map((s) => {
       const list = closet.filter((x) => x.section === s); if (!list.length) return '';
-      return `<section style="margin-bottom:22px"><div class="section-head"><h2 class="hand">${esc(s)}</h2><span class="muted">${list.length}</span></div><div class="grid3">${list.map((i) => tile(i, true)).join('')}</div></section>`;
+      return `<section style="margin-bottom:22px"><div class="section-head"><h2 class="hand">${esc(s)}</h2><span class="muted">${list.length}</span></div><div class="grid3">${list.map((i) => tile(i)).join('')}</div></section>`;
     }).join('') || `<div class="empty">nothing in ${esc(S.city)} yet.</div>`;
   } else {
     const list = closet.filter((x) => (S.section === 'favourites' ? x.favourite : x.section === S.section));
@@ -484,7 +480,7 @@ function viewCloset() {
     <div class="between">
       <div class="stack" style="gap:4px"><h1 class="bubble">marti's closet${BUBBLE_TAIL}</h1><span class="muted">${closet.length} items</span></div>
       <div class="row" style="gap:6px">
-        <a href="#/more" class="round-btn light" aria-label="settings and backup">${I.gear}</a>
+        <a href="#/more" class="round-btn light" aria-label="settings, import and backup" style="border:1px solid var(--line2)">${I.gear}</a>
         <label class="round-btn" aria-label="add items">${I.plus}<input type="file" accept="image/*" multiple hidden data-act="pick"></label>
       </div>
     </div>
@@ -578,10 +574,27 @@ function viewItem(id) {
       </div>
       <label class="btn ghost full" style="margin-top:6px">${I.camera} ${it.label_path ? 'replace label photo' : 'add a photo of the label'}<input type="file" accept="image/*" hidden data-act="label"></label>
       <label class="btn ghost full" style="margin-top:6px">${I.camera} add extra photos for listings<input type="file" accept="image/*" multiple hidden data-act="extras"></label>
-      ${it.status !== 'closet' ? `<button class="btn full" style="margin-top:6px" data-act="copy-listing">copy listing text</button>` : ''}
+      <a href="#/list/${it.id}" class="btn dark full" style="margin-top:6px">${I.tag} list this — copy & paste for vinted / depop</a>
     </section>
   </main>
   <div class="bar"><div class="bar-inner"><a href="#/collages" class="btn" aria-label="collages" style="width:52px;padding:0">${I.collage}</a>${statusAction}</div></div>${nav('closet')}`;
+}
+
+function viewList(id) {
+  const it = S.items.find((x) => x.id === id);
+  if (!it) return `<main class="screen"><a href="#/sell" class="icon-btn">${I.back}</a><div class="empty">item not found.</div></main>${nav('sell')}`;
+  const f = listingFields(it);
+  const photos = [it.original_path, ...(it.extra_paths || []), it.label_path].filter(Boolean);
+  return `<main class="screen has-bar stack">
+    <div class="between"><a href="#/item/${it.id}" class="icon-btn" aria-label="back">${I.back}</a><h1 class="hand" style="font-size:26px">list this</h1><span style="width:44px"></span></div>
+    <div class="row">${photos.map((p) => `<div class="thumb" style="width:72px;height:72px">${pic(p, '', 'photo')}</div>`).join('')}</div>
+    <button class="btn ${S.prepared?.id === it.id ? 'accent' : ''} full" data-act="save-photos" ${S.preparing ? 'disabled' : ''}>${I.camera} ${S.preparing ? 'getting photos…' : S.prepared?.id === it.id ? 'tap to save — choose "save images"' : `get ${photos.length} photo${photos.length === 1 ? '' : 's'} for the listing`}</button>
+    <p class="muted small" style="margin:0">then open vinted or depop, add the photos, and copy each field across. empty fields: fill them on the item page first, or ask claude.</p>
+    ${f.map(([k, v], i) => `<div class="card stack" style="gap:6px;padding:12px 14px">
+      <div class="between"><span class="small muted">${k}</span><button class="btn" style="height:36px;font-size:14px;padding:0 12px" data-act="copy-field" data-i="${i}" ${v ? '' : 'disabled'}>copy</button></div>
+      <div style="white-space:pre-wrap;font-size:15px;text-transform:none">${v ? esc(v) : '<span class="muted">—</span>'}</div></div>`).join('')}
+  </main>
+  <div class="bar"><div class="bar-inner"><button class="btn accent full" data-act="mark-listed">done — mark as listed</button></div></div>${nav('sell')}`;
 }
 
 function viewSell() {
@@ -601,7 +614,8 @@ function viewSell() {
 function viewWishlist() {
   const card = (w) => {
     const good = w.good_price != null && w.current_price != null && Number(w.current_price) <= Number(w.good_price);
-    const status = good ? '<span class="pill accent">good price now</span>' : w.last_checked ? '<span class="pill">watching</span>' : '<span class="pill">not checked yet</span>';
+    const last = (w.history || []).slice(-1)[0];
+    const status = good ? '<span class="pill accent">good price now</span>' : last?.error ? '<span class="pill">couldn’t read the price</span>' : w.last_checked ? '<span class="pill">watching</span>' : '<span class="pill">not checked yet</span>';
     const box = (k, label) => `<label style="background:${k === 'good_price' ? '#E8ECF3' : 'var(--tile)'};border-radius:10px;padding:6px 10px;display:flex;flex-direction:column;gap:2px"><span class="small muted">${label}</span><input type="text" inputmode="decimal" data-num="1" value="${esc(w[k] ?? '')}" placeholder="—" data-act="w-field" data-id="${w.id}" data-k="${k}" style="border:none;background:transparent;font-size:16px;font-weight:600;padding:0;width:100%"></label>`;
     return `<div class="card stack" style="gap:10px">
       <div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0" class="stack">
@@ -610,14 +624,14 @@ function viewWishlist() {
         <div class="row" style="gap:8px">${status}${w.url ? `<a href="${esc(w.url)}" target="_blank" rel="noopener" class="pill" style="gap:4px">${I.link} open</a>` : ''}</div></div>
         <button class="icon-btn" data-act="w-del" data-id="${w.id}" aria-label="remove from wishlist">${I.x}</button></div>
       <div class="grid3" style="gap:8px">${box('current_price', 'now')}${box('usual_price', 'usually')}${box('good_price', 'good price')}</div>
-      ${w.history?.length ? `<span class="small muted">last seen: ${esc(w.history.slice(-3).map((h) => `${money(h.price, w.currency)} ${h.where || ''}`).join(' · '))}</span>` : ''}
+      ${w.last_checked ? `<span class="small muted">checked ${new Date(w.last_checked).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}${w.history?.some((h) => h.price) ? ' · recent prices: ' + esc(w.history.filter((h) => h.price).slice(-4).map((h) => money(h.price, w.currency)).join(', ')) : ''}</span>` : ''}
     </div>`;
   };
   return `<main class="screen stack">
     <h1 class="hand">wishlist</h1>
     <form id="add-wish" class="row"><input class="input" name="url" type="url" placeholder="paste a product link" aria-label="product link"><button class="btn dark" type="submit">add</button></form>
     ${S.wishlist.length ? S.wishlist.map(card).join('') : '<div class="empty">paste a link to start watching a price.</div>'}
-    <p class="muted small">price checks run when you ask claude ("check my wishlist"), or on a schedule claude sets up for you.</p>
+    <p class="muted small">prices are checked automatically every morning. you get a notification when something drops to your good price. for vinted and depop finds, ask claude.</p>
   </main>${nav('wishlist')}`;
 }
 
@@ -723,6 +737,7 @@ function render() {
   switch (r.name) {
     case 'add': html = viewAdd(); break;
     case 'item': html = viewItem(r.id); break;
+    case 'list': html = viewList(r.id); break;
     case 'sell': html = viewSell(); break;
     case 'wishlist': html = viewWishlist(); break;
     case 'search': html = r.id === 'new' ? viewSearchNew() : r.id ? viewSearch(r.id) : viewSearchList(); break;
@@ -802,6 +817,24 @@ async function addPhotosTo(it, files, kind) {
   render();
 }
 
+const cap = (t) => String(t || '').replace(/(^|\s)\S/g, (m) => m.toUpperCase());
+function listingFields(it) {
+  const title = [it.brand && cap(it.brand), cap(it.name || 'item'), it.size && `size ${it.size}`].filter(Boolean).join(' ').slice(0, 60);
+  const lines = [];
+  lines.push(`${cap(it.name || 'item')}${it.brand ? ` by ${cap(it.brand)}` : ''}.`);
+  if (it.notes) lines.push(it.notes.charAt(0).toUpperCase() + it.notes.slice(1) + (/[.!?]$/.test(it.notes) ? '' : '.'));
+  const facts = [
+    it.size && `Size: ${it.size}`, it.fabric && `Fabric: ${it.fabric}`,
+    it.colours?.length && `Colour: ${it.colours.join(', ')}`, it.condition && `Condition: ${it.condition}`,
+  ].filter(Boolean);
+  if (facts.length) lines.push('', ...facts);
+  lines.push('', 'Happy to answer any questions or send more photos.');
+  return [
+    ['title', title], ['description', lines.join('\n')], ['category', it.category], ['brand', it.brand && cap(it.brand)],
+    ['size', it.size], ['condition', it.condition], ['colour', (it.colours || []).join(', ')], ['fabric', it.fabric],
+    ['price', it.price != null ? String(it.price) : ''], ['parcel size', it.parcel_size],
+  ];
+}
 function listingText(it) {
   const lines = [it.name, '', it.notes || '', '',
     it.brand && `brand: ${it.brand}`, it.size && `size: ${it.size}`, it.fabric && `fabric: ${it.fabric}`,
@@ -898,6 +931,29 @@ const clickActs = {
     S.items = S.items.filter((x) => x.id !== it.id); go('closet');
   },
   async 'colour-del'(el) { const it = S.items.find((x) => x.id === route().id); await saveItem(it, { colours: it.colours.filter((c) => c !== el.dataset.v) }); render(); },
+  async 'copy-field'(el) {
+    const it = S.items.find((x) => x.id === route().id); const [k, v] = listingFields(it)[+el.dataset.i];
+    try { await navigator.clipboard.writeText(v); toast(`${k} copied`); } catch { prompt('copy this:', v); }
+  },
+  async 'save-photos'() {
+    // iPhones only open the save sheet straight after a tap, so: first tap gets the photos, second tap saves them
+    const it = S.items.find((x) => x.id === route().id);
+    if (S.prepared?.id === it.id) {
+      const files = S.prepared.files;
+      if (navigator.canShare && navigator.canShare({ files })) { navigator.share({ files }).catch(() => {}); }
+      else for (const f of files) download(f.name, f);
+      return;
+    }
+    const paths = [it.original_path, ...(it.extra_paths || []), it.label_path].filter(Boolean);
+    S.preparing = true; render();
+    const files = [];
+    for (const [n, p] of paths.entries()) {
+      const { data, error } = await sb.storage.from(BUCKET).download(p);
+      if (!error && data) files.push(new File([data], `${(it.name || 'item').replace(/[^a-z0-9]+/gi, '-')}-${n + 1}.jpg`, { type: 'image/jpeg' }));
+    }
+    S.preparing = false; S.prepared = files.length ? { id: it.id, files } : null;
+    if (!files.length) toast('no photos to save'); render();
+  },
   async 'copy-listing'() { const it = S.items.find((x) => x.id === route().id); try { await navigator.clipboard.writeText(listingText(it)); toast('listing text copied'); } catch { prompt('copy this:', listingText(it)); } },
   async 'w-del'(el) { if (!confirm('remove from wishlist?')) return; await must(sb.from('wishlist').delete().eq('id', el.dataset.id)); S.wishlist = S.wishlist.filter((w) => w.id !== el.dataset.id); render(); },
   'ds-region'(el) { const d = S.draftSearch; const r = el.dataset.v; d.regions = d.regions.includes(r) ? d.regions.filter((x) => x !== r) : [...d.regions, r]; render(); },
