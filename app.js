@@ -54,6 +54,7 @@ const REGIONS = ['italy', 'uk', 'us'];
 // ---------- icons ----------
 const I = {
   sun: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></svg>',
+  star: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.2 5.6L20 9.3l-4.4 3.9 1.3 5.8L12 16l-4.9 3 1.3-5.8L4 9.3l5.8-.7z"/></svg>',
   moon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
   grid: (n) => `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="currentColor">${[...Array(n * 2)].map((_, k) => { const s = n === 3 ? 4.6 : 3.4, g = (18 - n * s) / (n - 1); return `<rect x="${(k % n) * (s + g)}" y="${Math.floor(k / n) * (s + g) + 4}" width="${s}" height="${s}" rx="1"/>`; }).join('')}</svg>`,
   plus: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
@@ -79,7 +80,7 @@ const S = {
   user: null, loading: true,
   items: [], settings: null, wishlist: [], searches: [], results: [], collages: [],
   city: localStorage.getItem('mc.city') || 'milan',
-  theme: localStorage.getItem('mc.theme') === 'classic' ? 'classic' : 'blue',
+  theme: ['classic', 'white'].includes(localStorage.getItem('mc.theme')) ? localStorage.getItem('mc.theme') : 'blue',
   cols: localStorage.getItem('mc.cols') === '4' ? 4 : 3,
   section: 'all', reorder: false, selecting: false, selected: new Set(),
   sellTab: 'to_sell',
@@ -519,7 +520,7 @@ function tile(it) {
 }
 
 function viewCloset() {
-  const closet = S.items.filter((i) => !['sold', 'listed'].includes(i.status) && inCity(i));
+  const closet = S.items.filter((i) => !['sold', 'listed', 'to_sell'].includes(i.status) && inCity(i));
   const secs = sections();
   const chips = ['all', 'favourites', ...secs].map((s) => `<button class="chip ${S.section === s ? 'on' : ''}" data-act="section" data-v="${esc(s)}" ${s === 'favourites' ? `aria-label="favourites" style="padding:0 12px;display:flex;align-items:center"` : ''}>${s === 'favourites' ? I.heart(S.section === s) : esc(s)}</button>`).join('');
   let body = '';
@@ -547,7 +548,7 @@ function viewCloset() {
     <div class="between">
       <div class="stack" style="gap:4px"><h1 class="bubble">marti's closet${BUBBLE_TAIL}</h1><span class="muted">${closet.length} items</span></div>
       <div class="row" style="gap:6px">
-        <button class="round-btn light" data-act="theme" aria-label="switch look" style="border:1px solid var(--line2)">${S.theme === 'classic' ? I.moon : I.sun}</button>
+        <button class="round-btn light" data-act="theme" aria-label="switch look" style="border:1px solid var(--line2)">${{ blue: I.sun, classic: I.moon, white: I.star }[S.theme] || I.sun}</button>
         <a href="#/more" class="round-btn light" aria-label="settings, import and backup" style="border:1px solid var(--line2)">${I.gear}</a>
         <button class="round-btn" aria-label="add items" data-act="add-sheet">${I.plus}</button>
       </div>
@@ -1079,9 +1080,10 @@ const clickActs = {
   async fav(el) { const it = S.items.find((x) => x.id === el.dataset.id); await saveItem(it, { favourite: !it.favourite }); render(); },
   city(el) { S.city = el.dataset.v; localStorage.setItem('mc.city', S.city); render(); },
   theme() {
-    S.theme = S.theme === 'classic' ? 'blue' : 'classic'; localStorage.setItem('mc.theme', S.theme);
-    const l = document.getElementById('theme-css'); if (l) { const v = l.getAttribute('href').split('?')[1]; l.href = (S.theme === 'classic' ? 'classic.css' : 'style.css') + (v ? '?' + v : ''); }
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', S.theme === 'classic' ? '#FFFFFF' : '#C9D3E9');
+    S.theme = { blue: 'classic', classic: 'white', white: 'blue' }[S.theme] || 'blue'; localStorage.setItem('mc.theme', S.theme);
+    const l = document.getElementById('theme-css'); if (l) { const v = l.getAttribute('href').split('?')[1]; l.href = (S.theme === 'blue' ? 'style.css' : 'classic.css') + (v ? '?' + v : ''); }
+    document.documentElement.classList.toggle('title-white', S.theme === 'white');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', S.theme === 'blue' ? '#C9D3E9' : '#FFFFFF');
     render();
   },
   cols(el) { S.cols = +el.dataset.v; localStorage.setItem('mc.cols', S.cols); render(); },
@@ -1090,7 +1092,7 @@ const clickActs = {
   selecting() { S.selecting = !S.selecting; S.selected = new Set(); render(); },
   'pick-item'(el) { const id = el.dataset.id; S.selected.has(id) ? S.selected.delete(id) : S.selected.add(id); render(); },
   'select-all'() {
-    const visible = S.items.filter((i) => !['sold', 'listed'].includes(i.status) && inCity(i) && (S.section === 'all' || (S.section === 'favourites' ? i.favourite : i.section === S.section)));
+    const visible = S.items.filter((i) => !['sold', 'listed', 'to_sell'].includes(i.status) && inCity(i) && (S.section === 'all' || (S.section === 'favourites' ? i.favourite : i.section === S.section)));
     const all = visible.every((i) => S.selected.has(i.id));
     S.selected = all ? new Set() : new Set(visible.map((i) => i.id)); render();
   },

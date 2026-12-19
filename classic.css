@@ -130,3 +130,6 @@ body.dragging{overflow:hidden;touch-action:none}
 .seg button{color:#C9CFDC;background:transparent}
 .seg button.on{background:#B3261E;color:#F4ECDD;box-shadow:none}
 .bubble{color:#1F2B4D}
+/* third look: same as classic, with the title in white script on a navy bubble */
+html.title-white .bubble{background:#1F2B4D;color:#FFFFFF}
+html.title-white .bubble svg{color:#1F2B4D}
