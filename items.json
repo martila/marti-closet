@@ -1,0 +1,181 @@
+{
+ "batch": "batch1",
+ "items": [
+  {
+   "key": "batch1-01",
+   "city": "london",
+   "name": "black sports bra with white stripes",
+   "section": "activewear",
+   "colours": [
+    "black",
+    "white"
+   ],
+   "brand": "adidas",
+   "category": "women \u203a activewear \u203a sports bras",
+   "notes": "",
+   "cutout": "01-cutout.webp",
+   "original": "01-original.jpg",
+   "thumb": "01-thumb.webp"
+  },
+  {
+   "key": "batch1-02",
+   "city": "london",
+   "name": "washed black skinny jeans",
+   "section": "jeans",
+   "colours": [
+    "black"
+   ],
+   "brand": "zara",
+   "category": "women \u203a jeans \u203a skinny",
+   "notes": "",
+   "cutout": "02-cutout.webp",
+   "original": "02-original.jpg",
+   "thumb": "02-thumb.webp"
+  },
+  {
+   "key": "batch1-03",
+   "city": "london",
+   "name": "emerald green knit maxi dress",
+   "section": "dresses",
+   "colours": [
+    "green"
+   ],
+   "category": "women \u203a dresses \u203a maxi",
+   "notes": "scalloped neckline, cross-back straps, pleated knit skirt",
+   "cutout": "03-cutout.webp",
+   "original": "03-original.jpg",
+   "thumb": "03-thumb.webp"
+  },
+  {
+   "key": "batch1-04",
+   "city": "london",
+   "name": "black and gold spot mini dress",
+   "section": "dresses",
+   "colours": [
+    "black",
+    "gold"
+   ],
+   "category": "women \u203a dresses \u203a mini",
+   "notes": "long sleeves, metallic spots, ruched wrap skirt",
+   "cutout": "04-cutout.webp",
+   "original": "04-original.jpg",
+   "thumb": "04-thumb.webp"
+  },
+  {
+   "key": "batch1-05",
+   "city": "london",
+   "name": "grey marl racerback vest",
+   "section": "tops",
+   "colours": [
+    "grey"
+   ],
+   "category": "women \u203a tops \u203a vests",
+   "cutout": "05-cutout.webp",
+   "original": "05-original.jpg",
+   "thumb": "05-thumb.webp"
+  },
+  {
+   "key": "batch1-06",
+   "city": "london",
+   "name": "black mesh-back sports tee",
+   "section": "activewear",
+   "colours": [
+    "black"
+   ],
+   "brand": "asos 4505",
+   "category": "women \u203a activewear \u203a tops",
+   "notes": "mesh panel at the back",
+   "cutout": "06-cutout.webp",
+   "original": "06-original.jpg",
+   "thumb": "06-thumb.webp"
+  },
+  {
+   "key": "batch1-07",
+   "city": "london",
+   "name": "white scoop-back long sleeve top",
+   "section": "tops",
+   "colours": [
+    "white"
+   ],
+   "category": "women \u203a tops \u203a long sleeve",
+   "cutout": "07-cutout.webp",
+   "original": "07-original.jpg",
+   "thumb": "07-thumb.webp"
+  },
+  {
+   "key": "batch1-08",
+   "city": "london",
+   "name": "white v-neck tee",
+   "section": "tops",
+   "colours": [
+    "white"
+   ],
+   "brand": "petit bateau",
+   "category": "women \u203a tops \u203a t-shirts",
+   "cutout": "08-cutout.webp",
+   "original": "08-original.jpg",
+   "thumb": "08-thumb.webp"
+  },
+  {
+   "key": "batch1-09",
+   "city": "london",
+   "name": "cream cropped button cardigan",
+   "section": "knits",
+   "colours": [
+    "cream"
+   ],
+   "brand": "brandy melville",
+   "category": "women \u203a jumpers \u203a cardigans",
+   "cutout": "09-cutout.webp",
+   "original": "09-original.jpg",
+   "thumb": "09-thumb.webp"
+  },
+  {
+   "key": "batch1-10",
+   "city": "london",
+   "name": "light blue sparkly ribbed tee",
+   "section": "tops",
+   "colours": [
+    "light blue"
+   ],
+   "brand": "zara",
+   "category": "women \u203a tops \u203a t-shirts",
+   "notes": "lurex rib knit, lettuce hems",
+   "cutout": "10-cutout.webp",
+   "original": "10-original.jpg",
+   "thumb": "10-thumb.webp"
+  },
+  {
+   "key": "batch1-11",
+   "city": "london",
+   "name": "navy striped long sleeve top",
+   "section": "tops",
+   "colours": [
+    "navy",
+    "white",
+    "orange"
+   ],
+   "category": "women \u203a tops \u203a long sleeve",
+   "notes": "breton stripe with orange crew neck",
+   "cutout": "11-cutout.webp",
+   "original": "11-original.jpg",
+   "thumb": "11-thumb.webp"
+  },
+  {
+   "key": "batch1-12",
+   "city": "london",
+   "name": "vintage fiorucci minnie mouse tee",
+   "section": "tops",
+   "colours": [
+    "white",
+    "red"
+   ],
+   "brand": "fiorucci",
+   "category": "women \u203a tops \u203a t-shirts",
+   "notes": "vintage walt disney productions print; small marks near the shoulder",
+   "cutout": "12-cutout.webp",
+   "original": "12-original.jpg",
+   "thumb": "12-thumb.webp"
+  }
+ ]
+}
