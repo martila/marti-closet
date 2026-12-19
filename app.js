@@ -13,7 +13,18 @@ const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: tr
 
 // ---------- constants ----------
 const CITIES = ['london', 'milan'];
-const DEFAULT_SECTIONS = ['tops', 'shirts', 'knits', 'trousers', 'jeans', 'skirts', 'dresses', 'fancy dresses', 'coats', 'shoes', 'bags', 'accessories'];
+const DEFAULT_SECTIONS = ['tops', 'shirts', 'knits', 'trousers', 'jeans', 'shorts', 'skirts', 'short dresses', 'dresses', 'fancy dresses', 'jackets', 'coats', 'shoes', 'heels', 'sandals', 'bags', 'evening bags', 'accessories', 'lingerie', 'pyjamas'];
+// sections added in the december update, each placed after the one named
+const NEW_SECTIONS = [['shorts', 'jeans'], ['short dresses', 'skirts'], ['jackets', 'fancy dresses'], ['heels', 'shoes'], ['sandals', 'heels'], ['evening bags', 'bags'], ['pyjamas', 'lingerie']];
+// one-time tidy: [words in the name, sections it may currently be in, new section]
+const AUTO_MOVE = [
+  [/pyjama|pajama|nightie|nightdress/, null, 'pyjamas'],
+  [/\bshorts\b/, ['trousers', 'jeans', 'activewear'], 'shorts'],
+  [/sandal|espadrille/, ['shoes'], 'sandals'],
+  [/heel|stiletto|pump|slingback/, ['shoes'], 'heels'],
+  [/jacket|blazer|bomber|gilet/, ['coats', 'shirts', 'knits', 'tops'], 'jackets'],
+  [/clutch|evening bag|minaudi/, ['bags', 'accessories'], 'evening bags'],
+];
 const CONDITIONS = ['new with tags', 'new without tags', 'very good', 'good', 'satisfactory'];
 const PARCELS = ['small', 'medium', 'large'];
 const COLOURS = {
@@ -42,6 +53,7 @@ const REGIONS = ['italy', 'uk', 'us'];
 
 // ---------- icons ----------
 const I = {
+  grid: (n) => `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="currentColor">${[...Array(n * 2)].map((_, k) => { const s = n === 3 ? 4.6 : 3.4, g = (18 - n * s) / (n - 1); return `<rect x="${(k % n) * (s + g)}" y="${Math.floor(k / n) * (s + g) + 4}" width="${s}" height="${s}" rx="1"/>`; }).join('')}</svg>`,
   plus: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
   back: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
   heart: (on) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg>`,
@@ -65,6 +77,7 @@ const S = {
   user: null, loading: true,
   items: [], settings: null, wishlist: [], searches: [], results: [], collages: [],
   city: localStorage.getItem('mc.city') || 'milan',
+  cols: localStorage.getItem('mc.cols') === '4' ? 4 : 3,
   section: 'all', reorder: false, selecting: false, selected: new Set(),
   sellTab: 'to_sell',
   pending: [],            // items being added
@@ -423,6 +436,38 @@ async function loadAll() {
     if (!o.includes('fancy dresses')) o.splice(o.includes('dresses') ? o.indexOf('dresses') + 1 : o.length, 0, 'fancy dresses');
     await saveSettings({ section_order: o, data: { ...(S.settings.data || {}), addedFancy: true } });
   }
+  // one-time: trim imported notes down to the description and the original price
+  if (!S.settings.data?.cleanNotes1) {
+    const tidy = (n) => n
+      .replace(/\s*Photo is the shop’s picture — swap in your own before selling\.?/g, '')
+      .replace(/ \(ref [^,)]+, ([^)]+)\), size [^.]+\./, ' ($1).')
+      .replace(/Bought online on \d+ \w+ \d{4} for (£[\d.]+) \(order \d+\)\./, 'Original price $1.')
+      .replace(/^bought from [^.]*? on \d+ \w+ \d{4}(?: for (£[\d.]+))?(?: \(order [^)]*\))?\.?/i, (m, p) => (p ? `Original price ${p}.` : ''))
+      .replace(/\s*Kids size [^.]+\./, '')
+      .replace(/\s{2,}/g, ' ').trim();
+    for (const it of S.items) {
+      if (!it.notes) continue; const n = tidy(it.notes);
+      if (n !== it.notes) { try { await must(sb.from('items').update({ notes: n }).eq('id', it.id)); it.notes = n; } catch (e) { console.error(e); } }
+    }
+    await saveSettings({ data: { ...(S.settings.data || {}), cleanNotes1: true } });
+  }
+  // one-time: add the december sections and move obvious pieces into them
+  if (!S.settings.data?.addedSections2) {
+    const o = sections();
+    for (const [name, after] of NEW_SECTIONS) if (!o.includes(name)) o.splice(o.includes(after) ? o.indexOf(after) + 1 : o.length, 0, name);
+    const moves = {};
+    for (const it of S.items) {
+      const n = (it.name || '').toLowerCase();
+      const rule = AUTO_MOVE.find(([re, from]) => re.test(n) && (!from || from.includes(it.section)));
+      if (rule && it.section !== rule[2]) (moves[rule[2]] ||= []).push(it);
+    }
+    let moved = 0;
+    for (const [sec, list] of Object.entries(moves)) {
+      try { await must(sb.from('items').update({ section: sec }).in('id', list.map((x) => x.id))); for (const it of list) it.section = sec; moved += list.length; } catch (e) { console.error(e); }
+    }
+    await saveSettings({ section_order: o, data: { ...(S.settings.data || {}), addedSections2: true } });
+    if (moved) setTimeout(() => toast(`new sections added — ${moved} pieces moved into them`, 5000), 800);
+  }
 }
 async function saveItem(it, patch) {
   Object.assign(it, patch, { updated_at: new Date().toISOString() });
@@ -461,7 +506,7 @@ function tile(it) {
       <span class="pic" style="${on ? 'outline:2px solid var(--accent);outline-offset:-2px;' : ''}">${itemThumb(it)}</span>
       <span style="position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:12px;border:2px solid ${on ? 'var(--accent)' : '#B8BFCC'};background:${on ? 'var(--accent)' : 'rgba(255,255,255,.9)'};color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1">${on ? '✓' : ''}</span></button>`;
   }
-  return `<a href="#/item/${it.id}" class="tile" aria-label="${esc(it.name || 'untitled')}"><span class="pic">${itemThumb(it)}</span></a>`;
+  return `<a href="#/item/${it.id}" class="tile" data-id="${it.id}" draggable="false" aria-label="${esc(it.name || 'untitled')}"><span class="pic">${itemThumb(it)}</span></a>`;
 }
 
 function viewCloset() {
@@ -483,11 +528,11 @@ function viewCloset() {
   } else if (S.section === 'all') {
     body = secs.map((s) => {
       const list = closet.filter((x) => x.section === s); if (!list.length) return '';
-      return `<section style="margin-bottom:22px"><div class="section-head"><h2 style="margin:0;font-size:17px;font-weight:600;color:#1F2B4D;text-transform:lowercase">${esc(s)}</h2><span class="muted">${list.length}</span></div><div class="grid3">${list.map((i) => tile(i)).join('')}</div></section>`;
+      return `<section style="margin-bottom:22px"><div class="section-head"><h2 style="margin:0;font-size:17px;font-weight:600;color:#1F2B4D;text-transform:lowercase">${esc(s)}</h2><span class="muted">${list.length}</span></div><div class="grid${S.cols}">${list.map((i) => tile(i)).join('')}</div></section>`;
     }).join('') || `<div class="empty">nothing in ${esc(S.city)} yet.</div>`;
   } else {
     const list = closet.filter((x) => (S.section === 'favourites' ? x.favourite : x.section === S.section));
-    body = list.length ? `<div class="grid2">${list.map((i) => tile(i)).join('')}</div>` : `<div class="empty">nothing here yet.</div>`;
+    body = list.length ? `<div class="grid${S.cols}">${list.map((i) => tile(i)).join('')}</div>` : `<div class="empty">nothing here yet.</div>`;
   }
   return `<main class="screen stack">
     <div class="between">
@@ -499,7 +544,8 @@ function viewCloset() {
     </div>
     <div class="seg" role="group" aria-label="city">${['london', 'milan', 'all'].map((c) => `<button class="${S.city === c ? 'on' : ''}" data-act="city" data-v="${c}" aria-pressed="${S.city === c}">${c}</button>`).join('')}</div>
     <div class="chips">${chips}</div>
-    ${S.items.length && !S.reorder ? `<div class="between"><span class="muted">${S.selecting ? `${S.selected.size} selected` : S.section === 'all' ? 'by section' : ''}</span><div class="row" style="gap:8px">
+    ${S.items.length && !S.reorder ? `<div class="between"><span class="muted">${S.selecting ? `${S.selected.size} selected` : ''}</span><div class="row" style="gap:8px">
+      ${S.selecting ? '' : `<div class="cols" role="group" aria-label="pieces per row">${[3, 4].map((n) => `<button class="${S.cols === n ? 'on' : ''}" data-act="cols" data-v="${n}" aria-pressed="${S.cols === n}" aria-label="${n} per row">${I.grid(n)}</button>`).join('')}</div>`}
       ${S.selecting ? `<button class="btn" style="height:38px;font-size:14px" data-act="select-all">select all</button>` : ''}
       <button class="btn ${S.selecting ? 'dark' : ''}" style="height:38px;font-size:14px" data-act="selecting">${S.selecting ? 'cancel' : 'select'}</button>
       ${S.section === 'all' && !S.selecting ? `<button class="btn" style="height:38px;font-size:14px" data-act="reorder">${I.list}reorder</button>` : ''}</div></div>` : ''}
@@ -507,9 +553,10 @@ function viewCloset() {
     ${body}
   </main>
   ${S.selecting && S.selected.size ? `<div class="bar"><div class="bar-inner" style="flex-wrap:wrap">
-    <button class="btn" style="flex:1" data-act="bulk-city" data-v="london">move to london</button>
-    <button class="btn" style="flex:1" data-act="bulk-city" data-v="milan">move to milan</button>
-    <select class="btn" style="flex:1 1 100%" data-act="bulk-section" aria-label="move to section"><option value="">move to section…</option>${sections().map((x) => `<option>${esc(x)}</option>`).join('')}</select>
+    <button class="btn accent" style="flex:1 1 100%" data-act="move-sheet">move to a section</button>
+    <button class="btn" style="flex:1" data-act="bulk-city" data-v="london">to london</button>
+    <button class="btn" style="flex:1" data-act="bulk-city" data-v="milan">to milan</button>
+    <button class="btn" style="flex:none;color:#B3261E" data-act="bulk-delete" aria-label="delete selected">${I.x} delete</button>
   </div></div>` : ''}${nav('closet')}`;
 }
 
@@ -575,8 +622,8 @@ function viewItem(id) {
     ${it.image_path && it.original_path ? `<div class="row" style="justify-content:center"><button class="chip ${showOriginal ? '' : 'on'}" data-act="hero" data-v="cut">clean cut-out</button><button class="chip ${showOriginal ? 'on' : ''}" data-act="hero" data-v="orig">original photo</button></div>` : ''}
     <div class="stack" style="gap:2px">
       <input class="hand" style="font-size:24px;border:none;background:transparent;padding:0;width:100%" value="${esc(it.name)}" placeholder="name this piece" data-act="field" data-k="name" aria-label="name">
-      <select data-act="field" data-k="section" class="muted" style="border:none;background:transparent;padding:0;font-size:15px;width:max-content" aria-label="section">${secs.map((s) => `<option ${it.section === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
     </div>
+    <div class="between card" style="padding:6px 6px 6px 14px"><span class="row" style="gap:8px">${I.list} in ${esc(it.section || 'no section')}</span><button class="btn" style="height:38px;font-size:14px" data-act="move-sheet">change section</button></div>
     <div class="row" style="flex-wrap:wrap">${(it.colours || []).map((c) => `<button class="chip" data-act="colour-del" data-v="${esc(c)}" aria-label="remove colour ${esc(c)}" style="display:flex;align-items:center;gap:6px"><span class="swatch" style="background:${COLOURS[c] || '#ccc'}"></span>${esc(c)} ×</button>`).join('')}
       <select class="chip" data-act="colour-add" aria-label="add a colour"><option value="">+ colour</option>${Object.keys(COLOURS).map((c) => `<option>${c}</option>`).join('')}</select></div>
     <div class="between card" style="padding:6px 6px 6px 14px"><span class="row" style="gap:8px">${I.pin} in ${esc(it.city)}</span><button class="btn" style="height:38px;font-size:14px" data-act="move" data-v="${other}">move to ${other}</button></div>
@@ -728,6 +775,16 @@ function viewCollage(id) {
   </main>
   <div class="bar"><div class="bar-inner"><button class="btn accent full" data-act="c-add">${I.plus} add from my closet</button></div></div>${nav('collages')}`;
 }
+function sheetMove() {
+  const one = route().name === 'item' ? S.items.find((x) => x.id === route().id) : null;
+  const n = one ? 1 : S.selected.size;
+  return `<div class="sheet-bg" data-act="sheet-close"><div class="sheet stack" role="dialog" aria-label="move to a section" data-stop="1">
+    <div class="between"><h2 class="hand">move ${one ? 'this piece' : `${n} piece${n === 1 ? '' : 's'}`} to…</h2><button class="icon-btn" data-act="sheet-close" aria-label="close">${I.x}</button></div>
+    <div class="row" style="flex-wrap:wrap;gap:8px">${sections().map((x) => `<button class="chip ${one?.section === x ? 'on' : ''}" data-act="move-to" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+    <form id="move-new" class="row"><input class="input" name="name" placeholder="or a new section" style="height:42px"><button class="btn" type="button" style="height:42px" data-act="move-new">add &amp; move</button></form>
+  </div></div>`;
+}
+
 function sheetPicker() {
   const list = S.items.filter((i) => i.status !== 'sold' && inCity(i));
   return `<div class="sheet-bg" data-act="sheet-close"><div class="sheet stack" role="dialog" aria-label="choose pieces" data-stop="1">
@@ -772,6 +829,7 @@ function render() {
     default: html = viewCloset();
   }
   if (S.sheet === 'picker') html += sheetPicker();
+  if (S.sheet === 'move') html += sheetMove();
   const y = window.scrollY; const keep = render._last === location.hash;
   app.innerHTML = html;
   if (keep) window.scrollTo(0, y); else window.scrollTo(0, 0);
@@ -944,6 +1002,7 @@ async function exportPhotos() {
 const clickActs = {
   async fav(el) { const it = S.items.find((x) => x.id === el.dataset.id); await saveItem(it, { favourite: !it.favourite }); render(); },
   city(el) { S.city = el.dataset.v; localStorage.setItem('mc.city', S.city); render(); },
+  cols(el) { S.cols = +el.dataset.v; localStorage.setItem('mc.cols', S.cols); render(); },
   section(el) { S.section = el.dataset.v; S.reorder = false; render(); },
   reorder() { S.reorder = !S.reorder; S.selecting = false; render(); },
   selecting() { S.selecting = !S.selecting; S.selected = new Set(); render(); },
@@ -952,6 +1011,21 @@ const clickActs = {
     const visible = S.items.filter((i) => i.status !== 'sold' && inCity(i) && (S.section === 'all' || (S.section === 'favourites' ? i.favourite : i.section === S.section)));
     const all = visible.every((i) => S.selected.has(i.id));
     S.selected = all ? new Set() : new Set(visible.map((i) => i.id)); render();
+  },
+  'move-sheet'() { S.sheet = 'move'; render(); },
+  async 'move-to'(el) { await moveTo(el.dataset.v); },
+  async 'move-new'() { const v = $('#move-new')?.name.value.trim().toLowerCase(); if (v) await moveTo(v); },
+  async 'bulk-delete'() {
+    const list = S.items.filter((x) => S.selected.has(x.id)); if (!list.length) return;
+    if (!confirm(`delete ${list.length} piece${list.length === 1 ? '' : 's'} and ${list.length === 1 ? 'its' : 'their'} photos? this can't be undone.`)) return;
+    toast('deleting…', 20000);
+    const paths = list.flatMap((it) => [it.image_path, it.original_path, it.label_path, ...(it.extra_paths || [])]).filter(Boolean);
+    for (let i = 0; i < paths.length; i += 100) await sb.storage.from(BUCKET).remove(paths.slice(i, i + 100));
+    const thumbs = list.map((it) => it.image_path && it.image_path.replace(/[^/]+$/, 'thumb.webp')).filter(Boolean);
+    for (let i = 0; i < thumbs.length; i += 100) await sb.storage.from(BUCKET).remove(thumbs.slice(i, i + 100));
+    await must(sb.from('items').delete().in('id', list.map((x) => x.id)));
+    S.items = S.items.filter((x) => !S.selected.has(x.id));
+    toast(`${list.length} deleted`); S.selected = new Set(); S.selecting = false; render();
   },
   async 'bulk-city'(el) { await bulkUpdate({ city: el.dataset.v }, `moved to ${el.dataset.v}`); },
   async 'sec-up'(el) { const o = sections(); const i = +el.dataset.i; [o[i - 1], o[i]] = [o[i], o[i - 1]]; await saveSettings({ section_order: o }); render(); },
@@ -1061,6 +1135,15 @@ async function bulkUpdate(patch, msg) {
   toast(`${ids.length} item${ids.length === 1 ? '' : 's'} ${msg}`);
   S.selected = new Set(); S.selecting = false; render();
 }
+async function moveTo(sec, ids) {
+  if (!sec) return;
+  if (!sections().includes(sec)) await saveSettings({ section_order: [...sections(), sec] });
+  const one = !ids && route().name === 'item' ? S.items.find((x) => x.id === route().id) : null;
+  S.sheet = null;
+  if (one) { await saveItem(one, { section: sec }); toast(`moved to ${sec}`); render(); return; }
+  if (ids) S.selected = new Set(ids);
+  await bulkUpdate({ section: sec }, `moved to ${sec}`);
+}
 async function saveCollage(c) { c.updated_at = new Date().toISOString(); await must(sb.from('collages').update({ layout: c.layout, name: c.name, updated_at: c.updated_at }).eq('id', c.id)); }
 
 document.addEventListener('click', async (ev) => {
@@ -1117,6 +1200,8 @@ document.addEventListener('submit', async (ev) => {
       const name = f.name.value.trim().toLowerCase(); if (!name) return;
       if (!sections().includes(name)) await saveSettings({ section_order: [...sections(), name] });
       render();
+    } else if (f.id === 'move-new') {
+      const name = f.name.value.trim().toLowerCase(); if (name) await moveTo(name);
     } else if (f.id === 'add-wish') {
       const url = f.url.value.trim(); if (!url) return;
       let shop = ''; try { shop = new URL(url).hostname.replace(/^www\./, ''); } catch { /* not a url */ }
@@ -1152,6 +1237,60 @@ function bindBoard(id) {
   };
   board.addEventListener('pointerup', end); board.addEventListener('pointercancel', end);
 }
+
+// closet drag and drop: hold a piece, then drop it on a section or a city
+const DRAG = { timer: null, on: false, ids: [], ghost: null, panel: null, sx: 0, sy: 0, over: null, justDropped: 0 };
+function dragCancelTimer() { clearTimeout(DRAG.timer); DRAG.timer = null; }
+function dragStart(tile, x, y) {
+  const id = tile.dataset.id; if (!id) return;
+  DRAG.on = true;
+  DRAG.ids = S.selecting && S.selected.has(id) ? [...S.selected] : [id];
+  if (navigator.vibrate) navigator.vibrate(15);
+  const img = tile.querySelector('img');
+  const g = document.createElement('div'); g.className = 'drag-ghost';
+  g.innerHTML = (img ? `<img src="${img.src}" alt="">` : '') + (DRAG.ids.length > 1 ? `<span>${DRAG.ids.length}</span>` : '');
+  document.body.appendChild(g); DRAG.ghost = g;
+  const cur = S.items.find((i) => i.id === id);
+  const p = document.createElement('div'); p.className = 'drop-panel';
+  p.innerHTML = `<div class="drop-inner"><div class="muted small" style="width:100%">drop ${DRAG.ids.length > 1 ? `${DRAG.ids.length} pieces` : 'it'} on a section</div>${sections().map((s) => `<div class="drop" data-drop-sec="${esc(s)}" ${DRAG.ids.length === 1 && cur?.section === s ? 'data-here="1"' : ''}>${esc(s)}</div>`).join('')}
+    <div class="drop city" data-drop-city="london">${I.pin} london</div><div class="drop city" data-drop-city="milan">${I.pin} milan</div></div>`;
+  document.body.appendChild(p); DRAG.panel = p;
+  document.body.classList.add('dragging');
+  dragMove(x, y);
+}
+function dragMove(x, y) {
+  if (!DRAG.ghost) return;
+  DRAG.ghost.style.transform = `translate(${x - 70}px, ${y - 100}px)`;
+  const t = document.elementFromPoint(x, y)?.closest('.drop');
+  if (DRAG.over !== t) { DRAG.over?.classList.remove('hot'); t?.classList.add('hot'); DRAG.over = t; }
+}
+async function dragEnd() {
+  const t = DRAG.over, ids = DRAG.ids;
+  DRAG.ghost?.remove(); DRAG.panel?.remove(); document.body.classList.remove('dragging');
+  Object.assign(DRAG, { on: false, ghost: null, panel: null, over: null, ids: [], justDropped: Date.now() });
+  if (!t) return;
+  if (t.dataset.dropSec) await moveTo(t.dataset.dropSec, ids);
+  else if (t.dataset.dropCity) { S.selected = new Set(ids); await bulkUpdate({ city: t.dataset.dropCity }, `moved to ${t.dataset.dropCity}`); }
+}
+document.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || route().name !== 'closet' && route().name !== '') return;
+  const tile = e.target.closest('.tile[data-id]'); if (!tile || !tile.closest('main')) return;
+  DRAG.sx = e.clientX; DRAG.sy = e.clientY; dragCancelTimer();
+  DRAG.timer = setTimeout(() => dragStart(tile, DRAG.sx, DRAG.sy), e.pointerType === 'mouse' ? 250 : 420);
+});
+document.addEventListener('pointermove', (e) => {
+  if (DRAG.on) { dragMove(e.clientX, e.clientY); return; }
+  if (DRAG.timer && Math.hypot(e.clientX - DRAG.sx, e.clientY - DRAG.sy) > 8) dragCancelTimer();
+});
+document.addEventListener('pointerup', () => { dragCancelTimer(); if (DRAG.on) dragEnd(); });
+document.addEventListener('pointercancel', () => { dragCancelTimer(); if (DRAG.on) dragEnd(); });
+// while dragging on a phone, stop the page from scrolling under your finger
+document.addEventListener('touchmove', (e) => { if (DRAG.on) { e.preventDefault(); const t = e.touches[0]; dragMove(t.clientX, t.clientY); } }, { passive: false });
+document.addEventListener('touchend', () => { if (DRAG.on) dragEnd(); });
+document.addEventListener('contextmenu', (e) => { if (e.target.closest('.tile[data-id]') || DRAG.on) e.preventDefault(); });
+// a drop shouldn't also open the item
+document.addEventListener('click', (e) => { if (Date.now() - DRAG.justDropped < 400 && e.target.closest('.tile')) { e.preventDefault(); e.stopPropagation(); } }, true);
+document.addEventListener('dragstart', (e) => { if (e.target.closest?.('.tile')) e.preventDefault(); });
 
 // ---------- start ----------
 window.addEventListener('hashchange', () => { S.sheet = null; S.selecting = false; S.selected = new Set(); if (route().name !== 'collage') S.selPiece = null; render(); });
